@@ -1,0 +1,462 @@
+// 主流程：核对当日三项任务 → 未完成则沿路径做课 → 逐题解题提交 → 结算后复核。
+// 用法：
+//   node run.js                      正常跑（headless）
+//   node run.js --headed             看着它跑
+//   node run.js --max-activities 3 --max-minutes 20
+const fs = require('fs');
+const path = require('path');
+const { launch, page, isLoggedIn, dismissCookies, BASE, SHOT_DIR } = require('./lib/browser');
+const dom = require('./lib/dom');
+const { solve, invalidate } = require('./lib/solver');
+const { apply, submit, SEL } = require('./lib/answer');
+const { gotoPath, enterLesson } = require('./lib/nav');
+const { runStory } = require('./lib/story');
+const { shouldStopAfterSettle, shouldStopAfterTimeout } = require('./lib/run-control');
+
+const argv = process.argv.slice(2);
+const arg = (n, d) => {
+  const i = argv.indexOf(`--${n}`);
+  return i >= 0 ? argv[i + 1] : d;
+};
+const MAX_ACT = Number(arg('max-activities', 12));
+const MAX_MIN = Number(arg('max-minutes', 60));
+const HEADED = argv.includes('--headed');
+// 仅用于用户明确要求的稳定性测试：忽略日常任务已完成护栏，按 max-activities 跑满数量。
+const FORCE_ACTIVITIES = argv.includes('--force-activities');
+
+const START = Date.now();
+const LOG = [];
+const log = (...a) => {
+  const line = `[${new Date().toISOString().slice(11, 19)}] ${a.join(' ')}`;
+  console.log(line);
+  LOG.push(line);
+};
+const timeLeft = () => MAX_MIN * 60 * 1000 - (Date.now() - START);
+
+
+// 看门狗：某一步卡住就放弃这一步，别让整轮无声挂死
+function guard(promise, ms, fallback) {
+  return Promise.race([
+    Promise.resolve(promise).catch(() => fallback),
+    new Promise((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ]);
+}
+
+function saveLog(extra) {
+  fs.mkdirSync(SHOT_DIR, { recursive: true });
+  const f = path.join(SHOT_DIR, `run-${Date.now()}.log`);
+  fs.writeFileSync(f, LOG.join('\n') + (extra ? `\n\n${extra}` : ''));
+  return f;
+}
+
+// ---------- 每日任务 ----------
+
+async function readQuestsOnce(p) {
+  return p.evaluate(() => {
+    const out = [];
+    for (const el of document.querySelectorAll('div, li, section, article')) {
+      const t = (el.innerText || '').replace(/\s+/g, ' ').trim();
+      const m = t.match(/^(.{2,40}?)\s*(\d+)\s*\/\s*(\d+)\s*$/);
+      if (m) out.push({ label: m[1].trim(), done: Number(m[2]), total: Number(m[3]) });
+    }
+    const seen = new Map();
+    for (const q of out) {
+      if (!/[\u4e00-\u9fa5a-zA-Z]/.test(q.label)) continue;
+      if (/特别任务\s*\d+\s*天|完成\s*40\s*项特别任务/.test(q.label)) continue;
+      if (seen.has(q.label)) continue;
+      seen.set(q.label, q);
+    }
+    return { url: location.href, quests: Array.from(seen.values()).slice(0, 8) };
+  });
+}
+
+// 直接读当前学习页侧栏的每日特别任务，不跳页——跳页会丢掉未结算的课程
+async function readQuestsFromPath(p) {
+  return p.evaluate(() => {
+    const t = document.body ? document.body.innerText : '';
+    const i = t.indexOf('每日特别任务');
+    const seg = i >= 0 ? t.slice(i, i + 600) : t;
+    const items = [];
+    const re = /([^\n]+)\n\s*(\d+)\s*\/\s*(\d+)/g;
+    let m;
+    while ((m = re.exec(seg)) && items.length < 3) {
+      const label = m[1].trim();
+      if (!label || /^\d+\s*\/\s*\d+$/.test(label)) continue;
+      if (/显示全部|特别任务/.test(label)) continue;
+      if (items.some((x) => x.label === label)) continue;
+      items.push({ label, done: Number(m[2]), total: Number(m[3]) });
+    }
+    return { url: location.href, quests: items };
+  });
+}
+
+// 把结算流程点到底：直到回到学习路径为止，中途不导航走
+async function settle(p, maxSteps = 10) {
+  for (let i = 0; i < maxSteps; i++) {
+    if (/\/learn|duolingo\.cn\/?$/.test(p.url())) return true;
+    const info = await p.evaluate(() => ({
+      url: location.href,
+      tail: (document.body ? document.body.innerText : '').replace(/\n{2,}/g, '\n').slice(-260),
+      buttons: Array.from(document.querySelectorAll('button, a'))
+        .filter((b) => b.offsetParent !== null)
+        .map((b) => ((b.innerText || '').trim() || b.getAttribute('data-test') || '?').slice(0, 24))
+        .slice(0, 10),
+    }));
+    log('   [结算]', info.url, '| 按钮:', JSON.stringify(info.buttons), '| 文本尾:', info.tail.replace(/\n/g, ' / ').slice(-120));
+
+    const clicked = await p.evaluate(() => {
+      const pri = [
+        '[data-test="session-end-continue"]',
+        '[data-test="legendary-session-end-continue"]',
+        '[data-test="player-next"]',
+        '[data-test="next-button"]',
+      ];
+      for (const s of pri) {
+        const e = document.querySelector(s);
+        if (e && e.offsetParent !== null) { e.click(); return s; }
+      }
+      const b = Array.from(document.querySelectorAll('button, a'))
+        .filter((x) => x.offsetParent !== null)
+        .find((x) => /^\s*(继续|下一个|完成|结束|领取|好的|CONTINUE|NEXT|DONE|CLAIM|OK)\s*$/i.test((x.innerText || '').trim()));
+      if (b) { b.click(); return 'text:' + (b.innerText || '').trim(); }
+      return null;
+    });
+    if (!clicked) return false;
+    await p.waitForTimeout(2500);
+  }
+  return /\/learn|duolingo\.cn\/?$/.test(p.url());
+}
+
+// 任务页有时渲染慢，读不到就重试；读三次还空才算真失败
+async function readQuests(p) {
+  let last = { quests: [] };
+  for (let i = 0; i < 3; i++) {
+    await p.goto(`${BASE}/quests`, { waitUntil: 'domcontentloaded' });
+    await p.waitForTimeout(3500 + i * 1500);
+    await dismissCookies(p);
+    last = await readQuestsOnce(p);
+    if (last.quests.length >= 3) return last;
+  }
+  return last;
+}
+
+const allDone = (qs) => qs.length >= 3 && qs.every((q) => q.done >= q.total);
+
+// ---------- 课程内推进 ----------
+
+
+// 点「继续 / 下一个」（普通课程），优先 player-next，其次按文案找按钮。故事页走 lib/story.js。
+async function clickContinue(p) {
+  const box = await guard(
+    p.evaluate(() => {
+      const c = document.querySelector('[data-test="player-next"]');
+      if (!c || c.disabled) return null;
+      const r = c.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }),
+    5000,
+    null
+  );
+  if (box) {
+    const ok = await guard(p.mouse.click(box.x, box.y).then(() => true), 5000, false);
+    if (ok) return true;
+  }
+  const ok = await guard(p.locator(SEL.next).first().click({ timeout: 2500 }).then(() => true), 4000, false);
+  if (ok) return true;
+  return guard(
+    p.evaluate(() => {
+      const b = Array.from(document.querySelectorAll('button, a'))
+        .filter((x) => x.offsetParent !== null)
+        .find((x) => /^\s*(继续|下一个|CONTINUE|NEXT)\s*$/i.test((x.innerText || '').trim()));
+      if (!b) return false;
+      b.click();
+      return true;
+    }),
+    4000,
+    false
+  );
+}
+
+// 等这一题被换掉。
+// 关键：URL 还在 /lesson 就说明单元没结束——中间的「挑战题」提示、过渡页都不算结束，
+// 只有真正离开 /lesson 才算。之前把过渡提示当成结束，单元就这么被丢掉了。
+async function waitAdvance(p, nonce, ms = 45000) {
+  const t0 = Date.now();
+  let clicks = 0;
+  while (Date.now() - t0 < ms) {
+    const st = await dom.advanceState(p, nonce);
+    if (!st.inLesson) return 'ended';
+    if (!st.sameChallenge && st.hasChallenge) return 'next';
+    if (st.nextLabel && /继续|下一个|CONTINUE|NEXT/i.test(st.nextLabel) && clicks < 8) {
+      await clickContinue(p);
+      clicks += 1;
+      await p.waitForTimeout(1500);
+      continue;
+    }
+    await p.waitForTimeout(700);
+  }
+  return 'timeout';
+}
+
+// 进课后先认清是普通课程还是小故事：两者 DOM 完全不同，各走各的
+async function activityKind(p, ms = 20000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    const k = await p.evaluate(() => {
+      if (document.querySelector('[data-test^="challenge challenge-"]')) return 'lesson';
+      if (document.querySelector('[data-test="stories-player-continue"], [data-test="close-button-stories"]')) return 'story';
+      return null;
+    }).catch(() => null);
+    if (k) return k;
+    await p.waitForTimeout(500);
+  }
+  return 'lesson'; // 没认出来按普通课程处理：它能处理无题目的过渡页
+}
+
+function toQuestion(s) {
+  const q = {
+    kind: s.type,
+    header: s.header || undefined,
+    sentence: s.sentence || undefined,
+    blank: s.hasInlineBlank || undefined,
+    blankCount: s.remainingBlankCount ?? s.blankCount,
+    remainingBlankCount: s.remainingBlankCount ?? s.blankCount,
+    tapBlanks: s.type === 'tapComplete' ? (s.tapBlanks || []) : undefined,
+  };
+  if (s.bank && s.bank.length) {
+    q.tokens = s.bank.filter((b) => !b.disabled).map((b) => b.text);
+    q.bankState = s.bank.map((b) => `${b.text}:${b.disabled ? 'used' : 'available'}`);
+  }
+  if (s.choices && s.choices.length) q.choices = s.choices.map((c) => c.text).filter(Boolean);
+  if (s.hasFreeInput && !(s.bank && s.bank.length)) q.freeInput = true;
+  return q;
+}
+
+// ---------- 主流程 ----------
+
+process.on('unhandledRejection', (e) => {
+  log('未处理的异步异常:', String((e && e.message) || e).slice(0, 300));
+});
+process.on('uncaughtException', (e) => {
+  log('未捕获异常:', String((e && e.message) || e).slice(0, 300));
+});
+
+(async () => {
+  const ctx = await launch({ headless: !HEADED });
+  const p = page(ctx);
+  let report = {};
+
+  try {
+    if (!(await isLoggedIn(p))) {
+      log('未登录，停止');
+      saveLog('not-logged-in');
+      await ctx.close();
+      process.exit(2);
+    }
+    log('登录态 OK');
+
+    const before = await readQuests(p);
+    log('初始任务:', JSON.stringify(before.quests));
+    report.before = before.quests;
+
+    if (allDone(before.quests) && !FORCE_ACTIVITIES) {
+      log('三项已全部完成，不开额外课程（未指定 --force-activities）');
+      report = { ...report, ok: true, activities: 0, note: 'already-complete' };
+      saveLog(JSON.stringify(report, null, 1));
+      await ctx.close();
+      return;
+    }
+    if (allDone(before.quests) && FORCE_ACTIVITIES) {
+      log(`稳定性测试模式：日常任务已完成，按要求继续跑最多 ${MAX_ACT} 项活动`);
+    }
+
+    let activities = 0;
+    let preserveCurrentPage = false;
+    let questions = 0;
+    let right = 0;
+    let wrong = 0;
+
+    while (activities < MAX_ACT && timeLeft() > 6 * 60 * 1000) {
+      await gotoPath(p);
+      await dismissCookies(p);
+
+      const entered = await enterLesson(p);
+      if (!entered.ok) { log('进不了课程:', JSON.stringify(entered)); break; }
+      activities += 1;
+      log(`=== 活动 ${activities} 开始 ${entered.entry}`);
+
+      const kind = await activityKind(p);
+      let stopRoundForStuckQuestion = false;
+      let unsafeActivityStop = false;
+      if (kind === 'story') {
+        const r = await runStory(p, { solve, log, maxMs: Math.max(60 * 1000, timeLeft() - 60 * 1000) });
+        questions += r.answered;
+        wrong += r.wrongPicks;
+        log(`=== 故事 ${r.ok ? '完成' : '未完成'}：${r.reason}（步数 ${r.steps}，旁白 ${r.lines} 句，答题 ${r.answered} 次，其中选错 ${r.wrongPicks} 次）`);
+        if (!r.ok) {
+          // 卡在认不出的状态：留现场证据后整轮停下。不点退出、不跳去开新课——那只会把同一个故事再进一遍
+          await p.screenshot({ path: `${SHOT_DIR}/story-stuck-${Date.now()}.png` }).catch(() => {});
+          log('   故事现场:', JSON.stringify(r.last).slice(0, 1500));
+          report.storyStuck = r.reason;
+          preserveCurrentPage = true;
+          stopRoundForStuckQuestion = true;
+          const f = saveLog(`stuck-story-${activities}; current-url=${p.url()}`);
+          log('   故事现场日志已保存，停止整轮并保留页面:', f);
+          break;
+        }
+      }
+
+      let stuck = 0;
+      let idle = 0;
+      while (kind === 'lesson' && timeLeft() > 90 * 1000) {
+        try {
+        let s = await guard(dom.lesson(p), 15000, { present: false, url: 'timeout' });
+        if (!s.present) {
+          // 没有题目容器：过渡提示（如「要不要玩点刺激的？」）或课程结束页，点继续往下走；
+          // 只有离开 /lesson 才算这一课结束，中间提示不算
+          if (!/\/lesson/.test(p.url())) { log('已离开课程，活动结束'); break; }
+          idle += 1;
+          if (idle > 8) { log('连续 8 次没有题目也推进不了，停止本轮并保留现场'); unsafeActivityStop = true; break; }
+          const ok = await clickContinue(p);
+          log(`   无题目页（${idle}）点继续 ${ok ? 'ok' : '没找到按钮'} | ${String(s.bodyText || '').replace(/\s+/g, ' ').slice(-80)}`);
+          await p.waitForTimeout(1800);
+          continue;
+        }
+        idle = 0;
+
+        const nonce = `q${Date.now()}`;
+        await dom.markChallenge(p, nonce);
+        questions += 1;
+
+        // 听力/口语：按既定偏好跳过
+        if (/listen|speak|audio/i.test(s.type) && s.skip.length) {
+          log(`#${questions} ${s.type} → 跳过`);
+          await p.locator(SEL.skip).first().click().catch(() => {});
+          const adv0 = await waitAdvance(p, nonce);
+          if (adv0 === 'ended') break;
+          continue;
+        }
+
+        const q = toQuestion(s);
+        if (process.env.DUO_VERBOSE) log(`   Q ${JSON.stringify(q)}`);
+        const d = await solve(q);
+        log(`#${questions} ${s.type} | ${d.action}${d.cached ? '(cache)' : ''} ${JSON.stringify(d).slice(0, 160)}`);
+
+        if (d.action === 'skip') {
+          // 只有前面已明确判为 listen/speak/audio 的题才会走官方跳过；
+          // 模型对普通题返回 skip 时，不能拿通用 challenge-skip 强行跨题，否则可能空转。
+          log('   模型无法可靠作答；此题不属于允许自动跳过的听力/口语，停止并保留现场');
+          report.stuckQuestion = { question: questions, type: s.type, reason: d.reason || 'unanswerable' };
+          unsafeActivityStop = true;
+          preserveCurrentPage = true;
+          break;
+        }
+
+        const r = await apply(p, d, { type: s.type, tapBlanks: s.tapBlanks });
+        log(`   apply ${r.ok ? 'ok' : 'FAIL'} ${r.log}`);
+        if (!r.ok) {
+          log('   作答未安全落地，停止本轮并保留当前课程现场');
+          report.stuckQuestion = { question: questions, type: s.type, reason: r.log };
+          unsafeActivityStop = true;
+          preserveCurrentPage = true;
+          break;
+        }
+        if (s.type === 'tapComplete' && d.action === 'order' && (s.remainingBlankCount || 0) > 1) {
+          const required = s.remainingBlankCount;
+          const actual = Array.isArray(d.picks) ? d.picks.length : 0;
+          if (actual !== required) {
+            log(`   多空答案数量错误：需要 ${required} 项，模型给了 ${actual} 项；停止并保留现场`);
+            report.stuckQuestion = { question: questions, type: s.type, reason: 'multi-blank-pick-count-mismatch', required, actual };
+            unsafeActivityStop = true;
+            preserveCurrentPage = true;
+            break;
+          }
+        }
+
+        await p.waitForTimeout(500);
+        const sub = await submit(p);
+        await p.waitForTimeout(900);
+        const fb = await dom.feedback(p);
+        if (fb.verdict === 'wrong') { wrong += 1; log(`   ⚠ 答错：${fb.tail}`); }
+        else if (fb.verdict === 'correct') right += 1;
+        const adv = await waitAdvance(p, nonce);
+        log(`   submit → ${sub || 'none'} / ${fb.verdict} / advance → ${adv}`);
+        if (adv === 'ended') { log('已离开课程，活动结束'); break; }
+        if (adv === 'timeout') {
+          invalidate(q);
+          stuck += 1;
+          await p.screenshot({ path: `${SHOT_DIR}/stuck-${Date.now()}.png` }).catch(() => {});
+          await p.waitForTimeout(1500);
+          if (shouldStopAfterTimeout(stuck)) {
+            log('题目提交/推进超时，保留当前课程现场并停止本轮');
+            report.stuckQuestion = { question: questions, type: s.type, attempts: stuck };
+            unsafeActivityStop = true;
+            preserveCurrentPage = true;
+            break;
+          }
+        } else {
+          stuck = 0;
+        }
+        } catch (e) {
+          log('   单步异常（已跳过）:', String(e.message || e).slice(0, 200));
+          await p.waitForTimeout(1500);
+        }
+      }
+
+      log(`=== 活动 ${activities} 结束（累计题数 ${questions}）`);
+      if (unsafeActivityStop) {
+        const f = saveLog(`stuck-question-${questions}; current-url=${p.url()}`);
+        log('   停住题目的现场已保存，停止整轮，不执行结算/导航。日志:', f);
+        break;
+      }
+      // 结算点到底，回到学习路径才算这个单元真的完成
+      const settled = await settle(p);
+      log(`   结算${settled ? '完成' : '未确认'}，当前 ${p.url()}`);
+      if (shouldStopAfterSettle(settled)) {
+        preserveCurrentPage = true;
+        await p.screenshot({ path: `${SHOT_DIR}/unsettled-${Date.now()}.png` }).catch(() => {});
+        const f = saveLog(`unsettled-activity-${activities}; current-url=${p.url()}`);
+        log('   未结算现场已保存，停止整轮，日志:', f);
+        report.unsettledActivity = activities;
+        break;
+      }
+
+      // 只在学习页侧栏复核，不跳任务页
+      {
+        const mid = await readQuestsFromPath(p);
+        log('中间任务:', JSON.stringify(mid.quests));
+        report.mid = mid.quests;
+        if (allDone(mid.quests) && !FORCE_ACTIVITIES) { log('三项已达成'); break; }
+        if (allDone(mid.quests) && FORCE_ACTIVITIES) log('日常任务已达成；稳定性测试模式继续下一项活动');
+      }
+    }
+
+    let after = { quests: [] };
+    if (!preserveCurrentPage) {
+      after = await readQuests(p);
+      log('最终任务:', JSON.stringify(after.quests));
+    } else {
+      await p.screenshot({ path: `${SHOT_DIR}/stuck-round-${Date.now()}.png`, fullPage: true }).catch(() => {});
+      log('题目未结算，跳过最终任务复核与导航，保留现场');
+    }
+    report = {
+      ...report,
+      ok: allDone(after.quests),
+      activities,
+      questions,
+      right,
+      wrong,
+      after: after.quests,
+      elapsedMin: ((Date.now() - START) / 60000).toFixed(1),
+    };
+    const f = saveLog(JSON.stringify(report, null, 1));
+    log('日志:', f);
+    console.log('\nRESULT ' + JSON.stringify(report));
+  } catch (e) {
+    log('异常:', e.message);
+    const f = saveLog(String(e.stack || e));
+    console.log('\nRESULT ' + JSON.stringify({ ...report, ok: false, error: e.message, log: f }));
+  } finally {
+    await ctx.close().catch(() => {});
+  }
+})();
