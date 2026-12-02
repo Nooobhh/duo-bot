@@ -177,10 +177,13 @@ async function clickContinue(p) {
   );
 }
 
-// 存当前题目的 DOM：data-test、隐藏元素、输入框类型截图里都看不到，认不出的题型要靠它定位
+// 存当前题目的 DOM：data-test、隐藏元素、输入框类型截图里都看不到，认不出的题型要靠它定位。
+// 同时存 snapNode 快照（.tree.json）：可见性要在真实页面的 CSS 下算，离线没法补，拿它直接做测试夹具
 async function saveChallengeHtml(p, file) {
   const html = await p.evaluate(() => (document.querySelector('[data-test^="challenge challenge-"]') || document.body).outerHTML).catch(() => null);
   if (html) fs.writeFileSync(`${SHOT_DIR}/${file}`, html);
+  const tree = await p.evaluate(`(${dom.snapNode})(document.querySelector('[data-test^="challenge challenge-"]'))`).catch(() => null);
+  if (tree) fs.writeFileSync(`${SHOT_DIR}/${file.replace(/\.html$/, '.tree.json')}`, JSON.stringify(tree));
 }
 
 // 等这一题被换掉。
@@ -228,7 +231,7 @@ function toQuestion(s) {
     blank: s.hasInlineBlank || undefined,
     blankCount: s.blankCount,
     remainingBlankCount: s.remainingBlankCount,
-    tapBlanks: s.type === 'tapComplete' ? (s.tapBlanks || []) : undefined,
+    tapBlanks: (s.tapBlanks || []).length ? s.tapBlanks : undefined,
   };
   if (s.bank && s.bank.length) {
     q.tokens = s.bank.filter((b) => !b.disabled).map((b) => b.text);
@@ -291,7 +294,12 @@ process.on('uncaughtException', (e) => {
       await dismissCookies(p);
 
       const entered = await enterLesson(p);
-      if (!entered.ok) { log('进不了课程:', JSON.stringify(entered)); break; }
+      if (!entered.ok) {
+        const shot = `${SHOT_DIR}/enter-failed-${Date.now()}.png`;
+        await p.screenshot({ path: shot }).catch(() => {});
+        log('进不了课程:', JSON.stringify(entered), '截图:', shot);
+        break;
+      }
       activities += 1;
       log(`=== 活动 ${activities} 开始 ${entered.entry}${entered.chest ? '（先打开了路径上的宝箱）' : ''}${entered.radioDeferred ? '（越过了电台节点）' : ''}`);
 
@@ -385,7 +393,7 @@ process.on('uncaughtException', (e) => {
             preserveCurrentPage = true;
             break;
           }
-          if (s.type === 'tapComplete' && d.action === 'order' && (s.remainingBlankCount || 0) > 1) {
+          if ((s.tapBlanks || []).length && d.action === 'order' && (s.remainingBlankCount || 0) > 1) {
             const required = s.remainingBlankCount;
             const actual = Array.isArray(d.picks) ? d.picks.length : 0;
             if (actual !== required) {

@@ -11,7 +11,8 @@
 ## 约定
 
 - 页面事实只认真实 DOM：改选择器前先看 `shots/stuck-round-*.html` 或抓真实页面，不凭猜
-- 测试夹具用真实页面的 `snapNode` 快照（`test/fixtures/`），不手写页面结构
+- 测试夹具用真实页面的 `snapNode` 快照（`test/fixtures/`），不手写页面结构；`shots/` 里的 `*.tree.json` 可直接用
+- 哪些题型有词块空位只在 `dom.js` 的 `TAP_BLANK_TYPES` 定，下游看 `tapBlanks` 是否非空，不判题型名
 - `data-test` 不按结尾匹配：多词词块是 `"does-challenge-tap-token why"`
 - 对错只认结论栏 `[data-test^="blame"]`；答案在「正确答案：」`h2` 的下一个元素里
 - 输入框只认看得见的：页面上有隐藏的 `g-recaptcha-response` textarea

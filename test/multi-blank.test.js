@@ -68,3 +68,22 @@ test('block-level text stays separated: passage and question do not run together
   const s = parseChallenge(fixture('readComprehension'), 'readComprehension');
   assert.match(s.sentence, /hungry! The speaker's talking about…$/);
 });
+
+test('patternTapComplete: example sentences kept, the inline blank is counted like tapComplete', () => {
+  const s = parseChallenge(fixture('patternTapComplete'), 'patternTapComplete');
+  assert.equal(s.sentence, "I've done this for ten years. I've been here since 2000. Have you lived here ___ 2020?");
+  assert.equal(s.blankCount, 1);
+  assert.deepEqual(s.tapBlanks, [{ filled: '', options: ['since', 'for'] }]);
+  const q = { kind: 'patternTapComplete', tokens: ['since', 'for'], tapBlanks: s.tapBlanks };
+  assert.equal(validateDecision(q, { action: 'order', picks: ['since'] }).ok, true);
+  assert.equal(validateDecision(q, { action: 'order', picks: ['since', 'for'] }).ok, false, 'one blank, one pick');
+});
+
+test('the decision must be an action the page offers', () => {
+  const bank = { kind: 'translate', tokens: ['不', '允许', '录', '音乐会'] };
+  assert.equal(validateDecision(bank, { action: 'type', text: '不允许录音乐会！' }).ok, false);
+  assert.equal(validateDecision(bank, { action: 'order', picks: ['不', '允许', '录', '音乐会'] }).ok, true);
+  assert.equal(validateDecision({ kind: 'translate', freeInput: true }, { action: 'type', text: 'x' }).ok, true);
+  assert.equal(validateDecision({ kind: 'gapFill', choices: ['a', 'b'] }, { action: 'type', text: 'a' }).ok, false);
+  assert.equal(validateDecision({ kind: 'translate', tokens: ['a'] }, { action: 'skip' }).ok, true, 'skip stays allowed');
+});
