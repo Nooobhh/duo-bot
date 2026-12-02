@@ -1,0 +1,1654 @@
+{
+ "tag": "div",
+ "dt": "challenge challenge-readComprehension",
+ "kids": [
+  {
+   "tag": "div",
+   "kids": [
+    {
+     "tag": "div",
+     "kids": [
+      {
+       "tag": "h1",
+       "dt": "challenge-header",
+       "kids": [
+        {
+         "tag": "span",
+         "kids": [
+          "阅读并回答"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "tag": "div",
+     "kids": [
+      {
+       "tag": "div",
+       "kids": [
+        {
+         "tag": "span",
+         "kids": [
+          {
+           "tag": "button",
+           "kids": [
+            {
+             "tag": "span",
+             "kids": [
+              {
+               "tag": "svg",
+               "kids": [
+                {
+                 "tag": "defs",
+                 "kids": [
+                  {
+                   "tag": "clippath",
+                   "kids": [
+                    {
+                     "tag": "rect"
+                    }
+                   ]
+                  },
+                  {
+                   "tag": "clippath",
+                   "kids": [
+                    {
+                     "tag": "path"
+                    }
+                   ]
+                  },
+                  {
+                   "tag": "clippath",
+                   "kids": [
+                    {
+                     "tag": "path"
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "tag": "g",
+                 "kids": [
+                  {
+                   "tag": "g",
+                   "kids": [
+                    {
+                     "tag": "g",
+                     "kids": [
+                      {
+                       "tag": "path"
+                      }
+                     ]
+                    },
+                    {
+                     "tag": "g",
+                     "kids": [
+                      {
+                       "tag": "path"
+                      }
+                     ]
+                    },
+                    {
+                     "tag": "g",
+                     "kids": [
+                      {
+                       "tag": "g",
+                       "kids": [
+                        {
+                         "tag": "g",
+                         "kids": [
+                          {
+                           "tag": "path"
+                          },
+                          {
+                           "tag": "g"
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "span",
+         "kids": [
+          {
+           "tag": "span",
+           "kids": [
+            "H"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "e"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "y"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            ","
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "L"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "i"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "s"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "a"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "!"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "D"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "o"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "y"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "o"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "u"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "w"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "a"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "n"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "t"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "t"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "o"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "m"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "e"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "e"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "t"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "a"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "t"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "t"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "h"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "e"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "d"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "i"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "n"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "i"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "n"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "g"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "h"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "a"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "l"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "l"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "f"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "o"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "r"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "l"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "u"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "n"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "c"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "h"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "a"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "f"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "t"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "e"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "r"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "t"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "h"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "e"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "t"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "e"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "s"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "t"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "?"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "I"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "d"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "i"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "d"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "n"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "'"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "t"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "e"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "a"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "t"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "a"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "b"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "i"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "g"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "b"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "r"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "e"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "a"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "k"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "f"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "a"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "s"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "t"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            ","
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "s"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "o"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "I"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "k"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "n"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "o"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "w"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "I"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "'"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "m"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "g"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "o"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "i"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "n"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "g"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "t"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "o"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "b"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "e"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            " "
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "h"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "u"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "n"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "g"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "r"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "y"
+           ]
+          },
+          {
+           "tag": "span",
+           "kids": [
+            "!"
+           ]
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          },
+          {
+           "tag": "div",
+           "dt": "hint-token"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "div",
+       "kids": [
+        {
+         "tag": "div",
+         "kids": [
+          {
+           "tag": "span",
+           "kids": [
+            {
+             "tag": "span",
+             "kids": [
+              "T"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "h"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "e"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              " "
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "s"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "p"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "e"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "a"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "k"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "e"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "r"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "'"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "s"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              " "
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "t"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "a"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "l"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "k"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "i"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "n"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "g"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              " "
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "a"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "b"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "o"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "u"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "t"
+             ]
+            },
+            {
+             "tag": "span",
+             "kids": [
+              "…"
+             ]
+            },
+            {
+             "tag": "div",
+             "dt": "hint-token"
+            },
+            {
+             "tag": "div",
+             "dt": "hint-token"
+            },
+            {
+             "tag": "div",
+             "dt": "hint-token"
+            },
+            {
+             "tag": "div",
+             "dt": "hint-token"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "kids": [
+          {
+           "tag": "div",
+           "dt": "challenge-choice",
+           "kids": [
+            {
+             "tag": "span",
+             "kids": [
+              "1"
+             ]
+            },
+            {
+             "tag": "span",
+             "dt": "challenge-judge-text",
+             "kids": [
+              "homework",
+              {
+               "tag": "span",
+               "kids": [
+                {
+                 "tag": "span",
+                 "kids": [
+                  {
+                   "tag": "svg",
+                   "kids": [
+                    {
+                     "tag": "defs",
+                     "kids": [
+                      {
+                       "tag": "clippath",
+                       "kids": [
+                        {
+                         "tag": "rect"
+                        }
+                       ]
+                      }
+                     ]
+                    },
+                    {
+                     "tag": "g",
+                     "kids": [
+                      {
+                       "tag": "g",
+                       "kids": [
+                        {
+                         "tag": "g",
+                         "kids": [
+                          {
+                           "tag": "path"
+                          }
+                         ]
+                        }
+                       ]
+                      },
+                      {
+                       "tag": "g",
+                       "kids": [
+                        {
+                         "tag": "g",
+                         "kids": [
+                          {
+                           "tag": "path"
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "tag": "span",
+                 "kids": [
+                  {
+                   "tag": "svg",
+                   "kids": [
+                    {
+                     "tag": "defs",
+                     "kids": [
+                      {
+                       "tag": "clippath",
+                       "kids": [
+                        {
+                         "tag": "rect"
+                        }
+                       ]
+                      }
+                     ]
+                    },
+                    {
+                     "tag": "g",
+                     "kids": [
+                      {
+                       "tag": "g",
+                       "kids": [
+                        {
+                         "tag": "g",
+                         "kids": [
+                          {
+                           "tag": "path"
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "div",
+           "dt": "challenge-choice",
+           "kids": [
+            {
+             "tag": "span",
+             "kids": [
+              "2"
+             ]
+            },
+            {
+             "tag": "span",
+             "dt": "challenge-judge-text",
+             "kids": [
+              "a classmate",
+              {
+               "tag": "span",
+               "kids": [
+                {
+                 "tag": "span",
+                 "kids": [
+                  {
+                   "tag": "svg",
+                   "kids": [
+                    {
+                     "tag": "defs",
+                     "kids": [
+                      {
+                       "tag": "clippath",
+                       "kids": [
+                        {
+                         "tag": "rect"
+                        }
+                       ]
+                      }
+                     ]
+                    },
+                    {
+                     "tag": "g",
+                     "kids": [
+                      {
+                       "tag": "g",
+                       "kids": [
+                        {
+                         "tag": "g",
+                         "kids": [
+                          {
+                           "tag": "path"
+                          }
+                         ]
+                        }
+                       ]
+                      },
+                      {
+                       "tag": "g",
+                       "kids": [
+                        {
+                         "tag": "g",
+                         "kids": [
+                          {
+                           "tag": "path"
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "tag": "span",
+                 "kids": [
+                  {
+                   "tag": "svg",
+                   "kids": [
+                    {
+                     "tag": "defs",
+                     "kids": [
+                      {
+                       "tag": "clippath",
+                       "kids": [
+                        {
+                         "tag": "rect"
+                        }
+                       ]
+                      }
+                     ]
+                    },
+                    {
+                     "tag": "g",
+                     "kids": [
+                      {
+                       "tag": "g",
+                       "kids": [
+                        {
+                         "tag": "g",
+                         "kids": [
+                          {
+                           "tag": "path"
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "div",
+           "dt": "challenge-choice",
+           "kids": [
+            {
+             "tag": "span",
+             "kids": [
+              "3"
+             ]
+            },
+            {
+             "tag": "span",
+             "dt": "challenge-judge-text",
+             "kids": [
+              "food",
+              {
+               "tag": "span",
+               "kids": [
+                {
+                 "tag": "span",
+                 "kids": [
+                  {
+                   "tag": "svg",
+                   "kids": [
+                    {
+                     "tag": "defs",
+                     "kids": [
+                      {
+                       "tag": "clippath",
+                       "kids": [
+                        {
+                         "tag": "rect"
+                        }
+                       ]
+                      }
+                     ]
+                    },
+                    {
+                     "tag": "g",
+                     "kids": [
+                      {
+                       "tag": "g",
+                       "kids": [
+                        {
+                         "tag": "g",
+                         "kids": [
+                          {
+                           "tag": "path"
+                          }
+                         ]
+                        }
+                       ]
+                      },
+                      {
+                       "tag": "g",
+                       "kids": [
+                        {
+                         "tag": "g",
+                         "kids": [
+                          {
+                           "tag": "path"
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "tag": "span",
+                 "kids": [
+                  {
+                   "tag": "svg",
+                   "kids": [
+                    {
+                     "tag": "defs",
+                     "kids": [
+                      {
+                       "tag": "clippath",
+                       "kids": [
+                        {
+                         "tag": "rect"
+                        }
+                       ]
+                      }
+                     ]
+                    },
+                    {
+                     "tag": "g",
+                     "kids": [
+                      {
+                       "tag": "g",
+                       "kids": [
+                        {
+                         "tag": "g",
+                         "kids": [
+                          {
+                           "tag": "path"
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
