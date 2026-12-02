@@ -49,6 +49,13 @@ function saveLog(extra) {
   return f;
 }
 
+// 每条结束路径都走这里：存日志，最后一行打印 RESULT——Alma 定时任务只认这一行判断今天成没成
+function finish(report, extra) {
+  const f = saveLog(extra || JSON.stringify(report, null, 1));
+  log('日志:', f);
+  console.log('\nRESULT ' + JSON.stringify({ ...report, log: f }));
+}
+
 // ---------- 每日任务 ----------
 
 async function readQuestsOnce(p) {
@@ -261,7 +268,7 @@ process.on('uncaughtException', (e) => {
   try {
     if (!(await isLoggedIn(p))) {
       log('未登录，停止');
-      saveLog('not-logged-in');
+      finish({ ok: false, error: 'not-logged-in' });
       await ctx.close();
       process.exit(2);
     }
@@ -273,8 +280,7 @@ process.on('uncaughtException', (e) => {
 
     if (allDone(before.quests) && !FORCE_ACTIVITIES) {
       log('三项已全部完成，不开额外课程（未指定 --force-activities）');
-      report = { ...report, ok: true, activities: 0, note: 'already-complete' };
-      saveLog(JSON.stringify(report, null, 1));
+      finish({ ...report, ok: true, activities: 0, note: 'already-complete' });
       await ctx.close();
       return;
     }
@@ -506,13 +512,10 @@ process.on('uncaughtException', (e) => {
       after: after.quests,
       elapsedMin: ((Date.now() - START) / 60000).toFixed(1),
     };
-    const f = saveLog(JSON.stringify(report, null, 1));
-    log('日志:', f);
-    console.log('\nRESULT ' + JSON.stringify(report));
+    finish(report);
   } catch (e) {
     log('异常:', e.message);
-    const f = saveLog(String(e.stack || e));
-    console.log('\nRESULT ' + JSON.stringify({ ...report, ok: false, error: e.message, log: f }));
+    finish({ ...report, ok: false, error: e.message }, String(e.stack || e));
   } finally {
     await ctx.close().catch(() => {});
   }
