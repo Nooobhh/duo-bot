@@ -7,6 +7,7 @@
 - 测试：`npm test`（纯 Node，不开浏览器）
 - 真跑：`node run.js --force-activities --max-activities 1`——会用 haze 的多邻国账号真做课
 - 任务已完成时不带 `--force-activities` 不会开课
+- Alma 定时任务每天跑本目录当前检出的代码：这里保持在 main，开发用 `.worktrees/`
 
 ## 约定
 
