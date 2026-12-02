@@ -359,7 +359,7 @@ process.on('uncaughtException', (e) => {
         const q = toQuestion(s);
         if (process.env.DUO_VERBOSE) log(`   Q ${JSON.stringify(q)}`);
         const d = await solve(q);
-        log(`#${questions} ${s.type} | ${d.action}${d.cached ? '(cache)' : ''} ${JSON.stringify(d).slice(0, 160)}`);
+        log(`#${questions} ${s.type} | ${d.action}${d.cached ? '(cache)' : ''}${d.netRetries ? `（接口重试 ${d.netRetries} 次）` : ''} ${JSON.stringify(d).slice(0, 160)}`);
 
         if (d.error) {
           log('   模型接口不可用，停止本轮并保留现场');
