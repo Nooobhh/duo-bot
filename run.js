@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { launch, page, isLoggedIn, dismissCookies, BASE, SHOT_DIR } = require('./lib/browser');
 const dom = require('./lib/dom');
-const { solve, invalidate } = require('./lib/solver');
+const { solve, invalidate, learn, hintKey } = require('./lib/solver');
 const { apply, submit, SEL } = require('./lib/answer');
 const { gotoPath, enterLesson } = require('./lib/nav');
 const { runStory } = require('./lib/story');
@@ -27,7 +27,7 @@ const FORCE_ACTIVITIES = argv.includes('--force-activities');
 const START = Date.now();
 const LOG = [];
 const log = (...a) => {
-  const line = `[${new Date().toISOString().slice(11, 19)}] ${a.join(' ')}`;
+  const line = `[${new Date().toTimeString().slice(0, 8)}] ${a.join(' ')}`; // 本机时间，和 shots/ 文件时间对得上
   console.log(line);
   LOG.push(line);
 };
@@ -186,7 +186,8 @@ async function waitAdvance(p, nonce, ms = 45000) {
   while (Date.now() - t0 < ms) {
     const st = await dom.advanceState(p, nonce);
     if (!st.inLesson) return 'ended';
-    if (!st.sameChallenge && st.hasChallenge) return 'next';
+    // 这一题没了就交回主循环：下一题，或没有题目容器的页面（课程末尾的「传奇挑战」邀请等），后者由主循环的无题目页处理点「继续」
+    if (!st.sameChallenge) return 'next';
     if (st.nextLabel && /继续|下一个|CONTINUE|NEXT/i.test(st.nextLabel) && clicks < 8) {
       await clickContinue(p);
       clicks += 1;
@@ -219,8 +220,8 @@ function toQuestion(s) {
     header: s.header || undefined,
     sentence: s.sentence || undefined,
     blank: s.hasInlineBlank || undefined,
-    blankCount: s.remainingBlankCount ?? s.blankCount,
-    remainingBlankCount: s.remainingBlankCount ?? s.blankCount,
+    blankCount: s.blankCount,
+    remainingBlankCount: s.remainingBlankCount,
     tapBlanks: s.type === 'tapComplete' ? (s.tapBlanks || []) : undefined,
   };
   if (s.bank && s.bank.length) {
@@ -228,6 +229,8 @@ function toQuestion(s) {
     q.bankState = s.bank.map((b) => `${b.text}:${b.disabled ? 'used' : 'available'}`);
   }
   if (s.choices && s.choices.length) q.choices = s.choices.map((c) => c.text).filter(Boolean);
+  if (!s.skip.length) q.noSkip = true; // 阅读理解等题页面上没有「跳过」
+  if (s.type === 'match') q.pairTokens = (s.pairTokens || []).filter((t) => !t.disabled).map((t) => t.text);
   if (s.hasFreeInput && !(s.bank && s.bank.length)) q.freeInput = true;
   return q;
 }
@@ -275,6 +278,7 @@ process.on('uncaughtException', (e) => {
     let questions = 0;
     let right = 0;
     let wrong = 0;
+    const fails = new Map(); // 题目指纹 → 本轮没答对的次数；第 2 次就停，防止跳过/答错的题来回空转
 
     while (activities < MAX_ACT && timeLeft() > 6 * 60 * 1000) {
       await gotoPath(p);
@@ -283,7 +287,7 @@ process.on('uncaughtException', (e) => {
       const entered = await enterLesson(p);
       if (!entered.ok) { log('进不了课程:', JSON.stringify(entered)); break; }
       activities += 1;
-      log(`=== 活动 ${activities} 开始 ${entered.entry}`);
+      log(`=== 活动 ${activities} 开始 ${entered.entry}${entered.chest ? '（先打开了路径上的宝箱）' : ''}${entered.radioDeferred ? '（越过了电台节点）' : ''}`);
 
       const kind = await activityKind(p);
       let stopRoundForStuckQuestion = false;
@@ -300,14 +304,15 @@ process.on('uncaughtException', (e) => {
           report.storyStuck = r.reason;
           preserveCurrentPage = true;
           stopRoundForStuckQuestion = true;
-          const f = saveLog(`stuck-story-${activities}; current-url=${p.url()}`);
-          log('   故事现场日志已保存，停止整轮并保留页面:', f);
+          report.stopUrl = p.url();
+          log('   故事卡住，停止整轮');
           break;
         }
       }
 
       let stuck = 0;
       let idle = 0;
+      let errors = 0;
       while (kind === 'lesson' && timeLeft() > 90 * 1000) {
         try {
         let s = await guard(dom.lesson(p), 15000, { present: false, url: 'timeout' });
@@ -316,7 +321,7 @@ process.on('uncaughtException', (e) => {
           // 只有离开 /lesson 才算这一课结束，中间提示不算
           if (!/\/lesson/.test(p.url())) { log('已离开课程，活动结束'); break; }
           idle += 1;
-          if (idle > 8) { log('连续 8 次没有题目也推进不了，停止本轮并保留现场'); unsafeActivityStop = true; break; }
+          if (idle > 8) { log('连续 8 次没有题目也推进不了，停止本轮并保留现场'); unsafeActivityStop = true; preserveCurrentPage = true; break; }
           const ok = await clickContinue(p);
           log(`   无题目页（${idle}）点继续 ${ok ? 'ok' : '没找到按钮'} | ${String(s.bodyText || '').replace(/\s+/g, ' ').slice(-80)}`);
           await p.waitForTimeout(1800);
@@ -342,43 +347,70 @@ process.on('uncaughtException', (e) => {
         const d = await solve(q);
         log(`#${questions} ${s.type} | ${d.action}${d.cached ? '(cache)' : ''} ${JSON.stringify(d).slice(0, 160)}`);
 
-        if (d.action === 'skip') {
-          // 只有前面已明确判为 listen/speak/audio 的题才会走官方跳过；
-          // 模型对普通题返回 skip 时，不能拿通用 challenge-skip 强行跨题，否则可能空转。
-          log('   模型无法可靠作答；此题不属于允许自动跳过的听力/口语，停止并保留现场');
-          report.stuckQuestion = { question: questions, type: s.type, reason: d.reason || 'unanswerable' };
+        if (d.error) {
+          log('   模型接口不可用，停止本轮并保留现场');
+          report.stuckQuestion = { question: questions, type: s.type, reason: d.reason };
           unsafeActivityStop = true;
           preserveCurrentPage = true;
           break;
         }
 
-        const r = await apply(p, d, { type: s.type, tapBlanks: s.tapBlanks });
-        log(`   apply ${r.ok ? 'ok' : 'FAIL'} ${r.log}`);
-        if (!r.ok) {
-          log('   作答未安全落地，停止本轮并保留当前课程现场');
-          report.stuckQuestion = { question: questions, type: s.type, reason: r.log };
+        if (d.action === 'skip' && !s.skip.length) {
+          log('   模型给不出答案，页面也没有跳过按钮，停止本轮并保留现场');
+          report.stuckQuestion = { question: questions, type: s.type, reason: d.reason };
           unsafeActivityStop = true;
           preserveCurrentPage = true;
           break;
         }
-        if (s.type === 'tapComplete' && d.action === 'order' && (s.remainingBlankCount || 0) > 1) {
-          const required = s.remainingBlankCount;
-          const actual = Array.isArray(d.picks) ? d.picks.length : 0;
-          if (actual !== required) {
-            log(`   多空答案数量错误：需要 ${required} 项，模型给了 ${actual} 项；停止并保留现场`);
-            report.stuckQuestion = { question: questions, type: s.type, reason: 'multi-blank-pick-count-mismatch', required, actual };
+
+        let sub;
+        if (d.action === 'skip') {
+          // 模型答不了：点「跳过」让页面亮出正确答案（算答错，这题会排到课程后面再出一次），记下后带着答案重答
+          log('   模型无法作答，点跳过查看正确答案');
+          sub = await p.locator(SEL.skip).first().click({ timeout: 5000 }).then(() => 'skip', () => null);
+        } else {
+          const r = await apply(p, d, { type: s.type, tapBlanks: s.tapBlanks });
+          log(`   apply ${r.ok ? 'ok' : 'FAIL'} ${r.log}`);
+          if (!r.ok) {
+            log('   作答未安全落地，停止本轮并保留当前课程现场');
+            report.stuckQuestion = { question: questions, type: s.type, reason: r.log };
+            unsafeActivityStop = true;
+            preserveCurrentPage = true;
+            break;
+          }
+          if (s.type === 'tapComplete' && d.action === 'order' && (s.remainingBlankCount || 0) > 1) {
+            const required = s.remainingBlankCount;
+            const actual = Array.isArray(d.picks) ? d.picks.length : 0;
+            if (actual !== required) {
+              log(`   多空答案数量错误：需要 ${required} 项，模型给了 ${actual} 项；停止并保留现场`);
+              report.stuckQuestion = { question: questions, type: s.type, reason: 'multi-blank-pick-count-mismatch', required, actual };
+              unsafeActivityStop = true;
+              preserveCurrentPage = true;
+              break;
+            }
+          }
+          await p.waitForTimeout(500);
+          sub = await submit(p);
+        }
+
+        await p.waitForTimeout(900);
+        const fb = await dom.feedback(p);
+        if (fb.verdict === 'wrong') wrong += 1;
+        else if (fb.verdict === 'correct') right += 1;
+        if (d.action === 'skip' || fb.verdict === 'wrong') {
+          learn(q, fb.answer);
+          const qid = hintKey(q);
+          const n = (fails.get(qid) || 0) + 1;
+          fails.set(qid, n);
+          log(`   ⚠ ${d.action === 'skip' ? '已跳过' : '答错'}（本题第 ${n} 次），正确答案：${fb.answer || '没读到'} | ${fb.tail}`);
+          if (n >= 2) {
+            log('   同一题本轮第 2 次没答对，停止并保留现场');
+            report.stuckQuestion = { question: questions, type: s.type, reason: 'failed-twice', answer: fb.answer };
             unsafeActivityStop = true;
             preserveCurrentPage = true;
             break;
           }
         }
-
-        await p.waitForTimeout(500);
-        const sub = await submit(p);
-        await p.waitForTimeout(900);
-        const fb = await dom.feedback(p);
-        if (fb.verdict === 'wrong') { wrong += 1; log(`   ⚠ 答错：${fb.tail}`); }
-        else if (fb.verdict === 'correct') right += 1;
         const adv = await waitAdvance(p, nonce);
         log(`   submit → ${sub || 'none'} / ${fb.verdict} / advance → ${adv}`);
         if (adv === 'ended') { log('已离开课程，活动结束'); break; }
@@ -398,15 +430,23 @@ process.on('uncaughtException', (e) => {
           stuck = 0;
         }
         } catch (e) {
-          log('   单步异常（已跳过）:', String(e.message || e).slice(0, 200));
+          errors += 1;
+          log(`   单步异常（${errors}/3）:`, String(e.message || e).slice(0, 200));
+          if (errors >= 3) {
+            log('   本活动异常过多，停止本轮并保留现场');
+            report.stuckQuestion = { question: questions, reason: 'too-many-errors', error: String(e.message || e).slice(0, 200) };
+            unsafeActivityStop = true;
+            preserveCurrentPage = true;
+            break;
+          }
           await p.waitForTimeout(1500);
         }
       }
 
       log(`=== 活动 ${activities} 结束（累计题数 ${questions}）`);
       if (unsafeActivityStop) {
-        const f = saveLog(`stuck-question-${questions}; current-url=${p.url()}`);
-        log('   停住题目的现场已保存，停止整轮，不执行结算/导航。日志:', f);
+        report.stopUrl = p.url();
+        log('   停在课程里，停止整轮，不执行结算/导航');
         break;
       }
       // 结算点到底，回到学习路径才算这个单元真的完成
@@ -415,8 +455,8 @@ process.on('uncaughtException', (e) => {
       if (shouldStopAfterSettle(settled)) {
         preserveCurrentPage = true;
         await p.screenshot({ path: `${SHOT_DIR}/unsettled-${Date.now()}.png` }).catch(() => {});
-        const f = saveLog(`unsettled-activity-${activities}; current-url=${p.url()}`);
-        log('   未结算现场已保存，停止整轮，日志:', f);
+        report.stopUrl = p.url();
+        log('   结算没点完，停止整轮');
         report.unsettledActivity = activities;
         break;
       }
@@ -436,8 +476,12 @@ process.on('uncaughtException', (e) => {
       after = await readQuests(p);
       log('最终任务:', JSON.stringify(after.quests));
     } else {
-      await p.screenshot({ path: `${SHOT_DIR}/stuck-round-${Date.now()}.png`, fullPage: true }).catch(() => {});
-      log('题目未结算，跳过最终任务复核与导航，保留现场');
+      const t = Date.now();
+      await p.screenshot({ path: `${SHOT_DIR}/stuck-round-${t}.png`, fullPage: true }).catch(() => {});
+      // 题目 DOM 一起存：data-test、隐藏元素、输入框类型截图里都看不到，认不出的题型要靠它定位
+      const html = await p.evaluate(() => (document.querySelector('[data-test^="challenge challenge-"]') || document.body).outerHTML).catch(() => null);
+      if (html) fs.writeFileSync(`${SHOT_DIR}/stuck-round-${t}.html`, html);
+      log(`停在课程里，跳过最终任务复核；现场截图和页面结构已存 shots/stuck-round-${t}.*（浏览器随后关闭）`);
     }
     report = {
       ...report,

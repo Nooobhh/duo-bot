@@ -23,9 +23,3 @@ test('different blank/bank states do not share a cached answer', () => {
   assert.notEqual(cacheKey(base), cacheKey({ ...base, blankCount: 1 }));
   assert.notEqual(cacheKey(base), cacheKey({ ...base, bankState: ['where:used'] }));
 });
-
-test('model skip on non-audio question requires stop, not clicking generic skip', () => {
-  const s = { type: 'tapComplete', skip: ['跳过'] };
-  const allowedAutoSkip = /listen|speak|audio/i.test(s.type) && s.skip.length > 0;
-  assert.equal(allowedAutoSkip, false);
-});

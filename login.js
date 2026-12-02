@@ -17,7 +17,7 @@ async function loggedInNow(p) {
     if (markers.some((s) => document.querySelector(s))) return true;
     const t = document.body ? document.body.innerText : '';
     if (/已有帐户|已有账户|ALREADY HAVE AN ACCOUNT/i.test(t)) return false;
-    return path === '/' && /开始|学习/.test(t) ? false : false;
+    return false;
   }).catch(() => false);
 }
 
