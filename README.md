@@ -22,7 +22,7 @@
 | `lib/story.js` | 小故事（Stories）状态机 |
 | `lib/run-control.js` | 停止规则、词块答案校验 |
 
-本地数据（不进 git）：`.profile/` 登录态，`.cache/solve.json` 答案缓存，`.cache/hints.json` 答错后页面给出的正确答案，`shots/` 运行日志、截图、卡住时的页面结构。
+本地数据（不进 git）：`.profile/` 登录态，`.cache/solve.json` 答案缓存，`.cache/hints.json` 答错后页面给出的正确答案，`shots/` 运行日志、截图、卡住或模型答不了时的题目页面结构。
 
 ## 安装与命令
 

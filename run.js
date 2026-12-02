@@ -177,6 +177,12 @@ async function clickContinue(p) {
   );
 }
 
+// 存当前题目的 DOM：data-test、隐藏元素、输入框类型截图里都看不到，认不出的题型要靠它定位
+async function saveChallengeHtml(p, file) {
+  const html = await p.evaluate(() => (document.querySelector('[data-test^="challenge challenge-"]') || document.body).outerHTML).catch(() => null);
+  if (html) fs.writeFileSync(`${SHOT_DIR}/${file}`, html);
+}
+
 // 等这一题被换掉。
 // 关键：URL 还在 /lesson 就说明单元没结束——中间的「挑战题」提示、过渡页都不算结束，
 // 只有真正离开 /lesson 才算。之前把过渡提示当成结束，单元就这么被丢掉了。
@@ -367,6 +373,7 @@ process.on('uncaughtException', (e) => {
         if (d.action === 'skip') {
           // 模型答不了：点「跳过」让页面亮出正确答案（算答错，这题会排到课程后面再出一次），记下后带着答案重答
           log('   模型无法作答，点跳过查看正确答案');
+          await saveChallengeHtml(p, `skip-${s.type}-${Date.now()}.html`);
           sub = await p.locator(SEL.skip).first().click({ timeout: 5000 }).then(() => 'skip', () => null);
         } else {
           const r = await apply(p, d, { type: s.type, tapBlanks: s.tapBlanks });
@@ -478,9 +485,7 @@ process.on('uncaughtException', (e) => {
     } else {
       const t = Date.now();
       await p.screenshot({ path: `${SHOT_DIR}/stuck-round-${t}.png`, fullPage: true }).catch(() => {});
-      // 题目 DOM 一起存：data-test、隐藏元素、输入框类型截图里都看不到，认不出的题型要靠它定位
-      const html = await p.evaluate(() => (document.querySelector('[data-test^="challenge challenge-"]') || document.body).outerHTML).catch(() => null);
-      if (html) fs.writeFileSync(`${SHOT_DIR}/stuck-round-${t}.html`, html);
+      await saveChallengeHtml(p, `stuck-round-${t}.html`);
       log(`停在课程里，跳过最终任务复核；现场截图和页面结构已存 shots/stuck-round-${t}.*（浏览器随后关闭）`);
     }
     report = {

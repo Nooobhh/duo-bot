@@ -15,6 +15,8 @@
 
 - 「选词填空」（`partialReverseTranslate`，错题重练题型）认不出输入位置，碰到就停
   线索：下次停在这题时 `shots/stuck-round-*.html` 会存下页面结构
+- 「按顺序补全句子」（`orderTapComplete`）读不出空位，第一次出现只能跳过，错题重出时才按页面答案答对
+  线索：下次模型跳过它时 `shots/skip-orderTapComplete-*.html` 会存下页面结构
 
 ## 长期目标
 
