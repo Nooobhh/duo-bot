@@ -87,3 +87,12 @@ test('the decision must be an action the page offers', () => {
   assert.equal(validateDecision({ kind: 'gapFill', choices: ['a', 'b'] }, { action: 'type', text: 'a' }).ok, false);
   assert.equal(validateDecision({ kind: 'translate', tokens: ['a'] }, { action: 'skip' }).ok, true, 'skip stays allowed');
 });
+
+test('orderTapComplete: one gap takes several tokens in order, so it is marked in the sentence but is not a one-token tap blank', () => {
+  const s = parseChallenge(fixture('orderTapComplete'), 'orderTapComplete');
+  assert.equal(s.sentence, 'That sounds like a great place to work! Do you think it ___ a good job?');
+  assert.equal(s.blankCount, 1);
+  assert.deepEqual(s.tapBlanks, []);
+  const q = { kind: 'orderTapComplete', tokens: ['like', 'sounds'], blankCount: 1 };
+  assert.equal(validateDecision(q, { action: 'order', picks: ['sounds', 'like'] }).ok, true);
+});
