@@ -1,42 +1,123 @@
-# duo-bot
+<h1 align="center">duo-bot</h1>
+<p align="center"><b>Drives a real Chrome with Playwright to work through lessons along the learning path on Duolingo (duolingo.cn) and finish the three daily quests.</b></p>
+<p align="center"><a href="#quick-start">Quick start</a> · <a href="https://github.com/Nooobhh/duo-bot/releases">Releases</a> · English · <a href="README.zh-CN.md">简体中文</a></p>
 
-> 用 Playwright 驱动真 Chrome，在多邻国（duolingo.cn）上自动沿学习路径做课，完成每日三项特别任务。
+## Is it for you?
 
-## 是什么
+You have a duolingo.cn account (the English course for Chinese speakers) and want the three daily quests done every day without sitting through the lessons yourself.
 
-每次运行先读当天的三项特别任务；没完成就沿学习路径开课、逐题作答，每节课做完回到学习页复核，三项都达成就停。
-题目交给模型作答（本机 magpie，OpenAI 兼容接口，密钥运行时从 Alma 本地接口读取，不落盘）；听力、口语题跳过。
+- **It uses the real site.** A real Chrome with your own login does what you would do: open the learning path, start the next lesson, answer, continue. It doesn't call the site's API.
+- **It only does what the quests need.** When all three are already done, it doesn't start a lesson.
+- **It stops rather than guesses.** Anything it doesn't recognize ends the run and leaves a screenshot and the page structure behind. It never clicks "quit" and never jumps to a different lesson.
 
-遇到认不出的状态一律停下并存现场（截图 + 当前题目的页面结构），不瞎点、不重开课。
+It is built for one account on one computer, with Alma running on it to supply the model.
 
-每天由 Alma 定时任务「多邻国每日三项特别任务」在洛杉矶时间 1 点（北京时间 17 点，站点按本机时区刚换日）跑一次 `node run.js --max-activities 8 --max-minutes 50`；三项都完成就不出声，没完成、卡住、登录失效才在 Alma 主会话里报原因和现场路径。
+## Quick start
 
-## 架构
-
-| 文件 | 职责 |
-|---|---|
-| `run.js` | 主流程：任务核对 → 进课 → 逐题作答 → 结算 → 复核 |
-| `lib/browser.js` | 启动带持久化配置（`.profile/`）的 Chrome，登录检测 |
-| `lib/nav.js` | 学习路径导航：开宝箱、越过电台节点、点进当前课程 |
-| `lib/dom.js` | 从真实页面读题（题干、空位、词块、选项、配对词块）和对错反馈 |
-| `lib/solver.js` | 调模型出答案；答案缓存；答错后记下正确答案供重答 |
-| `lib/answer.js` | 把答案落到页面：点词块、选选项、打字、配对 |
-| `lib/story.js` | 小故事（Stories）状态机 |
-| `lib/run-control.js` | 停止规则、词块答案校验 |
-
-本地数据（不进 git）：`.profile/` 登录态，`.cache/solve.json` 答案缓存，`.cache/hints.json` 答错后页面给出的正确答案，`shots/` 运行日志、截图、卡住或模型答不了时的题目页面结构。
-
-## 安装与命令
-
-需要本机装有 Chrome（用 `channel: 'chrome'` 启动），以及在跑的 Alma（提供模型密钥）。
+**1 · Install.** You need Node, Google Chrome (it launches with `channel: 'chrome'`), and Alma running with a `magpie` provider set up.
 
 ```bash
 npm install
-node login.js                      # 第一次：打开窗口手动登录，登录态存进 .profile/
-node run.js                        # 正常跑（headless），三项任务已完成就不开课
-node run.js --headed               # 看着它跑
-node run.js --max-activities 3 --max-minutes 20
-node run.js --force-activities --max-activities 10   # 稳定性测试：任务已完成也照样做满 N 节课
-node probe.js [--enter]            # 只读探测学习页；--enter 进一节课读第一题
-npm test                           # 单元测试（不开浏览器）
 ```
+
+**2 · Log in once.** A Chrome window opens on the login page. Log in by hand (code, QR or Google) within 10 minutes. The script only watches the page and closes the window once it sees you are logged in. The session is kept in `.profile/`.
+
+```bash
+node login.js
+```
+
+**3 · Run.**
+
+```bash
+node run.js            # headless; does nothing if the three quests are already done
+node run.js --headed   # watch it work
+```
+
+## Finish the daily quests
+
+Each run first reads the three daily quests from the learn page. If they are not all done, it walks the learning path: opens a chest that is in the way, passes radio nodes, and starts the current lesson. It answers question by question, goes back to the learn page after each lesson to check the quests again, and stops once all three are done.
+
+Lessons and Stories are both handled. Listening and speaking questions are skipped.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--max-activities N` | 12 | Do at most N lessons or stories |
+| `--max-minutes N` | 60 | Time budget for the run |
+| `--headed` | off | Show the browser window |
+| `--force-activities` | off | Do N activities even when the quests are done (for stability tests) |
+
+## Answers from a model
+
+Each question is read from the page (sentence, blanks, word tiles, choices, matching pairs) and sent to a model as structured data. The model returns one action: tap these tiles, pick this choice, type this text, match these pairs, or skip.
+
+- The model goes through Alma's `magpie` provider, an OpenAI-compatible endpoint. The default model is `auto/deepseek-v4.1-flash`; set `DUO_MODEL` to use another.
+- Answers are cached, so a repeated question doesn't go to the model again.
+- After a wrong answer, the correct answer the page shows is remembered. When the question comes up again, the model gets it as a hint.
+- If the model can't answer, it presses "skip" to see the correct answer, and answers with it when the question comes back.
+- If the endpoint times out or is busy, it waits and retries a few times before giving up.
+
+## Stops and leaves evidence
+
+The run stops when:
+
+- it can't recognize the page, or a step times out (for example, a question doesn't move on after submitting);
+- an answer couldn't be put on the page safely;
+- the same question fails twice in one run;
+- the model can't answer and the page has no skip button, or the model endpoint stays down;
+- it can't enter a lesson, or a finished lesson doesn't lead back to the learning path;
+- the login has expired.
+
+When it stops partway through a lesson or story, it saves a full-page screenshot and the current question's page structure (`.html` plus a `.tree.json` snapshot) in `shots/`. The page structure is also saved for every question the model couldn't answer.
+
+Every run writes a log to `shots/`, and its last line on stdout is `RESULT {...}`: the outcome as JSON, with the log's path.
+
+## Runs every day
+
+An Alma scheduled task runs it once a day at 1:00 Los Angeles time, just after the site's day rolls over in this machine's time zone:
+
+```bash
+node run.js --max-activities 8 --max-minutes 50
+```
+
+When all three quests are done it stays quiet. When they aren't, it got stuck, or the login expired, it says why in Alma's main chat, with the path to what it saved.
+
+## How it fits together
+
+```
+ Alma scheduled task ── node run.js ──▶ Chrome (.profile/) ──▶ duolingo.cn
+                            │
+                            ├─ lib/nav.js     learning path → current lesson
+                            ├─ lib/dom.js     read the question and the verdict
+                            ├─ lib/solver.js  ──▶ model (Alma's magpie provider), cache in .cache/
+                            ├─ lib/answer.js  tap, pick, type, match
+                            └─ RESULT line, log, evidence in shots/ ──▶ Alma speaks up only when not done
+```
+
+## Development
+
+```bash
+npm test                # unit tests with node --test; no browser
+node probe.js           # read the learn page only
+node probe.js --enter   # start a lesson and read the first question
+node run.js --force-activities --max-activities 10   # stability test: N lessons even when the quests are done
+```
+
+`run.js` and `probe.js` use the real account. Set `DUO_VERBOSE=1` to log each question sent to the model.
+
+| Path | What |
+|---|---|
+| `run.js` | Main flow: check quests → enter a lesson → answer each question → finish → check again |
+| `lib/browser.js` | Starts Chrome with a persistent profile (`.profile/`), checks the login |
+| `lib/nav.js` | Learning path: open chests, pass radio nodes, enter the current lesson |
+| `lib/dom.js` | Reads the question (sentence, blanks, tiles, choices, pairs) and the right/wrong verdict from the real page |
+| `lib/solver.js` | Asks the model; answer cache; remembers correct answers after a mistake |
+| `lib/answer.js` | Puts the answer on the page: tap tiles, pick choices, type, match |
+| `lib/story.js` | State machine for Stories |
+| `lib/run-control.js` | Stop rules, word-tile answer checks |
+| `test/fixtures/` | Snapshots of real question pages used by the tests |
+
+## Privacy
+
+- The model key is read from Alma's local API at run time. It is never written to disk or to the logs.
+- Besides the browser's own traffic to duolingo.cn, only the question as read from the page (text, tiles, choices) leaves the machine, sent to the model endpoint.
+- Local data, kept out of git: `.profile/` (login session), `.cache/solve.json` (answer cache), `.cache/hints.json` (correct answers the page showed after mistakes), `shots/` (run logs, screenshots, and the page structure of questions where it got stuck or the model couldn't answer).
