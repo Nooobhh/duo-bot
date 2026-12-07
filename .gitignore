@@ -3,6 +3,6 @@ shots/
 node_modules/
 .cache/
 .claude/
-docs/specs/
+docs/specs
 CLAUDE.md
 ROADMAP.md
