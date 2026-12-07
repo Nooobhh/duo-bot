@@ -4,3 +4,5 @@ node_modules/
 .cache/
 .claude/
 docs/specs/
+CLAUDE.md
+ROADMAP.md
