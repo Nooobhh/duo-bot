@@ -1,5 +1,10 @@
 description: 用 Playwright 驱动真 Chrome 在多邻国自动沿学习路径做课，完成每日三项特别任务
 
+# 测试（boxci run test）：纯 Node、不开浏览器，在本机跑
+stages:
+  test: [npm test]
+local: [test]
+
 # 改动走哪条路（写法见 superhaze 的 docs/hub.md）。不写就用默认规则：只改文档的直接合入；
 # 30 行、3 个文件以内的小改动检查通过后直接合入；其余走 PR。
 # 下面这几类路径列进 critical，碰了就走完整流程（PR、审查），改一行也是。接入时读一遍仓库照着列，没有就不写：
@@ -9,3 +14,6 @@ description: 用 Playwright 驱动真 Chrome 在多邻国自动沿学习路径�
 #   critical: [scripts/deploy.sh, "src/billing/**"]
 #   docs: ["docs/**"]                # 三份文档和 CHANGELOG 之外也算文档的路径
 #   small: { lines: 30, files: 3 }   # 小改动的门槛；lines 写 0 表示这个项目不允许直通
+
+delivery:
+  check: test   # 小改动直通合入前、PR 合并前先跑测试
