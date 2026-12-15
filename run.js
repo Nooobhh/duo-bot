@@ -180,11 +180,16 @@ async function pickStreakGoal(p) {
   );
   if (!picked) return false;
   await p.waitForTimeout(900);
-  await guard(
+  const confirmed = await guard(
     p.evaluate(() => {
       const vis = (e) => e && e.offsetParent !== null && !e.disabled;
+      const nextBtn = document.querySelector('[data-test="player-next"]');
+      if (vis(nextBtn)) {
+        nextBtn.click();
+        return true;
+      }
       const btns = Array.from(document.querySelectorAll('button, [role="button"]')).filter(vis);
-      const go = btns.find((e) => /^\s*(我可以[!！]?|稍后选择|稍后再说|跳过|Commit to my goal|I can do it|Not now|Maybe later|Skip|No thanks)\s*$/i.test((e.innerText || '').trim()));
+      const go = btns.find((e) => /^\s*(我可以[!！]?|继续|确定|确认|完成|提交|稍后选择|稍后再说|跳过|Commit to my goal|Commit|Continue|I can do it[!！]?|Let's go[!！]?|Not now|Maybe later|Skip|No thanks)\s*$/i.test((e.innerText || '').trim()));
       if (!go) return false;
       go.click();
       return true;
@@ -192,6 +197,7 @@ async function pickStreakGoal(p) {
     6000,
     false
   );
+  if (!confirmed) return false;
   await p.waitForTimeout(1200);
   return true;
 }
@@ -394,8 +400,24 @@ process.on('uncaughtException', (e) => {
             listenQuitAttempts += 1;
             log(`   听音配对题（要听音频），尝试退出这一课（${listenQuitAttempts}/2）`);
             await p.evaluate(() => {
-              const b = document.querySelector('[data-test="quit-button"], [data-test="player-quit"], [aria-label="退出"], [aria-label="关闭"], [aria-label="Quit"], [aria-label="Close"]');
-              if (b) b.click();
+              const selectors = [
+                '[data-test="quit-button"]',
+                '[data-test="player-quit"]',
+                '[aria-label="退出"]',
+                '[aria-label="Quit"]',
+                '[aria-label="关闭"]',
+                '[aria-label="Close"]',
+              ];
+              const isVis = (e) => {
+                if (!e || e.disabled || e.offsetParent === null) return false;
+                const r = e.getBoundingClientRect();
+                return r.width > 0 && r.height > 0;
+              };
+              for (const sel of selectors) {
+                const hit = Array.from(document.querySelectorAll(sel)).find(isVis);
+                if (hit) { hit.click(); return sel; }
+              }
+              return null;
             }).catch(() => {});
             await p.waitForTimeout(2000);
             await p.evaluate(() => {
@@ -457,8 +479,8 @@ process.on('uncaughtException', (e) => {
           break;
         }
 
-        if (d.action === 'skip' && !s.skip.length) {
-          log('   模型给不出答案，页面也没有跳过按钮，停止本轮并保留现场');
+        if (d.action === 'fail' || (d.action === 'skip' && !s.skip.length)) {
+          log('   模型给不出合法答案，页面也没有跳过按钮，停止本轮并保留现场');
           report.stuckQuestion = { question: questions, type: s.type, reason: d.reason };
           unsafeActivityStop = true;
           preserveCurrentPage = true;

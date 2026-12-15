@@ -6,7 +6,7 @@ const path = require('path');
 
 // 缓存写到临时目录，不碰仓库里的 .cache/
 process.env.DUO_CACHE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'duo-cache-'));
-const { solve, parseJson, validateDecision, modelConfig } = require('../lib/solver');
+const { solve, parseJson, validateDecision, modelConfig, allowedActions } = require('../lib/solver');
 
 function withEnv(vars, fn) {
   const keys = ['DUO_API_BASE', 'OPENAI_BASE_URL', 'DUO_API_KEY', 'OPENAI_API_KEY', 'DUO_MODEL', 'OPENAI_MODEL'];
@@ -170,4 +170,52 @@ test('validateDecision checks pick range/string index, order tokens, and non-emp
 
   assert.equal(validateDecision({ freeInput: true }, { action: 'type', text: '   ' }).ok, false);
   assert.equal(validateDecision({ freeInput: true }, { action: 'type', text: 'hello' }).ok, true);
+});
+
+test('modelConfig preserves query parameters when appending or keeping /chat/completions', async () => {
+  await withEnv(
+    {
+      DUO_API_BASE: 'https://my-res.openai.azure.com/openai/deployments/gpt4/chat/completions?api-version=2024-10-21',
+      DUO_API_KEY: 'sk-azure',
+      DUO_MODEL: 'gpt4',
+    },
+    () => {
+      const cfg = modelConfig();
+      assert.equal(
+        cfg.endpoint,
+        'https://my-res.openai.azure.com/openai/deployments/gpt4/chat/completions?api-version=2024-10-21'
+      );
+    }
+  );
+
+  await withEnv(
+    {
+      DUO_API_BASE: 'https://my-res.openai.azure.com/openai/deployments/gpt4?api-version=2024-10-21',
+      DUO_API_KEY: 'sk-azure',
+      DUO_MODEL: 'gpt4',
+    },
+    () => {
+      const cfg = modelConfig();
+      assert.equal(
+        cfg.endpoint,
+        'https://my-res.openai.azure.com/openai/deployments/gpt4/chat/completions?api-version=2024-10-21'
+      );
+    }
+  );
+});
+
+test('blank-only question allows type action and validates it', () => {
+  const blankQ = { kind: 'partialReverseTranslate', sentence: 'I ___ coffee.', blank: true, noSkip: true };
+  assert.deepEqual(allowedActions(blankQ), ['type']);
+  assert.equal(validateDecision(blankQ, { action: 'type', text: 'like' }).ok, true);
+});
+
+test('noSkip question returns action fail instead of skip when retries are exhausted', async () => {
+  await withEnv({ ...BASE_ENV, DUO_MODEL: 'noskip-exhausted' }, async () => {
+    const calls = mockModel(['not json 1', 'not json 2', 'not json 3']);
+    const d = await solve({ kind: 'select', sentence: 'Pick one', choices: ['a', 'b'], noSkip: true }, { netWaits: [0] });
+    assert.equal(d.action, 'fail');
+    assert.equal(d.unsolvable, true);
+    assert.equal(calls.length, 3);
+  });
 });

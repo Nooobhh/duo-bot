@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { shouldStopAfterSettle, shouldStopAfterTimeout, consumeTokenIndices, shouldStopAfterListenQuit, exitCodeForReport } = require('../lib/run-control');
+const { shouldStopAfterSettle, shouldStopAfterTimeout, consumeTokenIndices, validateTapAnswer, extractPartialAnswer, shouldStopAfterListenQuit, exitCodeForReport } = require('../lib/run-control');
 const { cacheKey } = require('../lib/solver');
 
 test('unsettled activity stops before starting another activity', () => {
@@ -36,4 +36,48 @@ test('exitCodeForReport maps outcomes to 0 / 1 / 2 / 3', () => {
   assert.equal(exitCodeForReport({ ok: false, stuckQuestion: { reason: 'timeout' } }), 3);
   assert.equal(exitCodeForReport({ ok: true, enterFailed: { reason: 'no-start-bubble' } }), 3);
   assert.equal(exitCodeForReport({ ok: false }, true), 1);
+});
+
+test('consumeTokenIndices and validateTapAnswer prefer exact case match and protect case variants', () => {
+  assert.deepEqual(consumeTokenIndices(['morgen', 'Morgen'], ['Morgen']), [1]);
+  assert.deepEqual(consumeTokenIndices(['morgen', 'Morgen'], ['morgen']), [0]);
+  // No case variant -> case-insensitive fallback still works
+  assert.deepEqual(consumeTokenIndices(['Hello', 'world'], ['hello']), [0]);
+  // Blank option only allows lowercase 'morgen' while bank has both -> 'Morgen' must be rejected
+  const bad = validateTapAnswer({
+    picks: ['Morgen'],
+    blanks: [{ filled: '', options: ['morgen'] }],
+    availableTokens: ['morgen', 'Morgen'],
+  });
+  assert.equal(bad.ok, false);
+  const good = validateTapAnswer({
+    picks: ['Morgen'],
+    blanks: [{ filled: '', options: ['morgen', 'Morgen'] }],
+    availableTokens: ['morgen', 'Morgen'],
+  });
+  assert.equal(good.ok, true);
+  assert.deepEqual(good.indices, [1]);
+});
+
+test('extractPartialAnswer handles middle blanks, direct missing words, prefix/suffix, and conflicts', () => {
+  assert.deepEqual(
+    extractPartialAnswer({ before: 'I', after: 'coffee.', answer: 'I like coffee.' }),
+    { ok: true, text: 'like', mode: 'stripped' }
+  );
+  assert.deepEqual(
+    extractPartialAnswer({ before: 'I', after: 'coffee.', answer: 'like' }),
+    { ok: true, text: 'like', mode: 'direct' }
+  );
+  assert.deepEqual(
+    extractPartialAnswer({ before: 'She is', after: '', answer: 'She is happy.' }),
+    { ok: true, text: 'happy.', mode: 'stripped' }
+  );
+  assert.deepEqual(
+    extractPartialAnswer({ before: '', after: 'every day.', answer: 'I run every day.' }),
+    { ok: true, text: 'I run', mode: 'stripped' }
+  );
+  assert.equal(
+    extractPartialAnswer({ before: 'I', after: 'coffee.', answer: 'I drink tea' }).ok,
+    false
+  );
 });
