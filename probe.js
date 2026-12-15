@@ -21,7 +21,8 @@ const { lesson } = require('./lib/dom');
     await p.waitForTimeout(4000);
     const learn = await p.evaluate(() => {
       const text = document.body ? document.body.innerText : '';
-      const i = text.indexOf('每日特别任务');
+      const m = text.match(/每日特别任务|Daily Quests/i);
+      const i = m ? m.index : -1;
       return {
         url: location.href,
         dailyQuestText: i >= 0 ? text.slice(i, i + 500) : null,
@@ -34,7 +35,7 @@ const { lesson } = require('./lib/dom');
     if (enter) {
       const clicked = await p.evaluate(() => {
         const nodes = Array.from(document.querySelectorAll('div')).filter(
-          (el) => (el.innerText || '').trim() === '开始' && el.offsetParent !== null
+          (el) => /^(开始|START)$/i.test((el.innerText || '').trim()) && el.offsetParent !== null
         );
         const target = nodes[nodes.length - 1];
         if (!target) return null;
@@ -45,7 +46,7 @@ const { lesson } = require('./lib/dom');
       await p.waitForTimeout(2500);
       const entry = await p.evaluate(() => {
         const anchors = Array.from(document.querySelectorAll('a, button')).filter((el) => el.offsetParent !== null);
-        const target = anchors.find((el) => /^\s*开始\s*\+?\s*\d*\s*经验\s*$/.test((el.innerText || '').trim()));
+        const target = anchors.find((el) => /^\s*(开始|Start)(\s*\+?\s*\d*\s*(经验|XP))?\s*$/i.test((el.innerText || '').trim()));
         if (!target) return null;
         const label = (target.innerText || '').trim();
         target.click();
