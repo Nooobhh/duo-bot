@@ -81,3 +81,72 @@ test('extractPartialAnswer handles middle blanks, direct missing words, prefix/s
     false
   );
 });
+
+test('Rule 6: extractPartialAnswer handles spaceless languages (French apostrophe, Chinese) and word boundaries', () => {
+  // French apostrophe middle blank (curly & straight)
+  assert.deepEqual(
+    extractPartialAnswer({ before: 'J’', after: 'le café.', answer: 'J’aime le café.' }),
+    { ok: true, text: 'aime', mode: 'stripped' }
+  );
+  assert.deepEqual(
+    extractPartialAnswer({ before: "J'", after: 'le café.', answer: 'J’aime le café' }),
+    { ok: true, text: 'aime', mode: 'stripped' }
+  );
+  // Chinese spaceless middle blank: full sentence stripped vs direct missing fragment vs mismatch
+  assert.deepEqual(
+    extractPartialAnswer({ before: '我', after: '咖啡。', answer: '我喜欢咖啡。' }),
+    { ok: true, text: '喜欢', mode: 'stripped' }
+  );
+  assert.deepEqual(
+    extractPartialAnswer({ before: '我', after: '咖啡。', answer: '喜欢' }),
+    { ok: true, text: '喜欢', mode: 'direct' }
+  );
+  assert.equal(
+    extractPartialAnswer({ before: '我', after: '咖啡。', answer: '我喝茶。' }).ok,
+    false
+  );
+  // Chinese start & end blanks
+  assert.deepEqual(
+    extractPartialAnswer({ before: '', after: '咖啡。', answer: '我喜欢咖啡。' }),
+    { ok: true, text: '我喜欢', mode: 'stripped' }
+  );
+  assert.deepEqual(
+    extractPartialAnswer({ before: '我喜欢', after: '', answer: '我喜欢咖啡。' }),
+    { ok: true, text: '咖啡。', mode: 'stripped' }
+  );
+  // French start & end blanks
+  assert.deepEqual(
+    extractPartialAnswer({ before: 'J’', after: '', answer: 'J’aime' }),
+    { ok: true, text: 'aime', mode: 'stripped' }
+  );
+  // English Latin word-boundary protection: direct answer "in" must NOT be stripped by prefix "I"
+  assert.deepEqual(
+    extractPartialAnswer({ before: 'I', after: 'coffee.', answer: 'in' }),
+    { ok: true, text: 'in', mode: 'direct' }
+  );
+});
+
+test('Rule 7: validateTapAnswer refuses case-folded fallback when options have case conflict even if only one variant remains in bank', () => {
+  // Blank 1 already used "Morgen", so availableTokens only has ["morgen"], while blank 2 options still has ["morgen", "Morgen"].
+  // Model picks "Morgen" -> MUST fail instead of consuming lowercase "morgen"!
+  const res1 = validateTapAnswer({
+    picks: ['Morgen'],
+    blanks: [{ filled: '', options: ['morgen', 'Morgen'] }],
+    availableTokens: ['morgen'],
+  });
+  assert.equal(res1.ok, false);
+
+  // Symmetric: only "Morgen" remains in bank, model picks "morgen" -> MUST fail
+  const res2 = validateTapAnswer({
+    picks: ['morgen'],
+    blanks: [{ filled: '', options: ['morgen', 'Morgen'] }],
+    availableTokens: ['Morgen'],
+  });
+  assert.equal(res2.ok, false);
+
+  // consumeTokenIndices with strictUniverse also rejects case-folded match
+  assert.equal(
+    consumeTokenIndices(['morgen'], ['Morgen'], { strictUniverse: ['morgen', 'Morgen'] }),
+    null
+  );
+});

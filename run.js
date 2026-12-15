@@ -115,14 +115,29 @@ async function settle(p, maxSteps = 10) {
     const info = await p.evaluate(() => ({
       url: location.href,
       tail: (document.body ? document.body.innerText : '').replace(/\n{2,}/g, '\n').slice(-260),
-      buttons: Array.from(document.querySelectorAll('button, a'))
-        .filter((b) => b.offsetParent !== null)
+      buttons: Array.from(document.querySelectorAll('button, a, [role="button"]'))
+        .filter((b) => {
+          const cs = getComputedStyle(b);
+          const r = b.getBoundingClientRect();
+          return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) !== 0 && r.width > 0 && r.height > 0;
+        })
         .map((b) => ((b.innerText || '').trim() || b.getAttribute('data-test') || '?').slice(0, 24))
         .slice(0, 10),
     }));
     log('   [结算]', info.url, '| 按钮:', JSON.stringify(info.buttons), '| 文本尾:', info.tail.replace(/\n/g, ' / ').slice(-120));
 
     const clicked = await p.evaluate(() => {
+      const isVisible = (el) => {
+      if (!el || el.isConnected === false) return false;
+      const cs = getComputedStyle(el);
+      if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || parseFloat(cs.opacity) === 0) return false;
+      for (let cur = el.parentElement, hops = 0; cur && hops < 50; cur = cur.parentElement, hops += 1) {
+        const pcs = getComputedStyle(cur);
+        if (pcs && (pcs.display === 'none' || parseFloat(pcs.opacity) === 0)) return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
       const pri = [
         '[data-test="session-end-continue"]',
         '[data-test="legendary-session-end-continue"]',
@@ -131,10 +146,10 @@ async function settle(p, maxSteps = 10) {
       ];
       for (const s of pri) {
         const e = document.querySelector(s);
-        if (e && e.offsetParent !== null) { e.click(); return s; }
+        if (e && isVisible(e)) { e.click(); return s; }
       }
-      const b = Array.from(document.querySelectorAll('button, a'))
-        .filter((x) => x.offsetParent !== null)
+      const b = Array.from(document.querySelectorAll('button, a, [role="button"]'))
+        .filter((x) => isVisible(x))
         .find((x) => /^\s*(继续|下一个|完成|结束|领取|好的|CONTINUE|NEXT|DONE|CLAIM|OK)\s*$/i.test((x.innerText || '').trim()));
       if (b) { b.click(); return 'text:' + (b.innerText || '').trim(); }
       return null;
@@ -168,7 +183,18 @@ const allDone = (qs) => qs.length >= 3 && qs.every((q) => q.done >= q.total);
 async function pickStreakGoal(p) {
   const picked = await guard(
     p.evaluate(() => {
-      const vis = (e) => e && e.offsetParent !== null && !e.disabled;
+      const isVisible = (el) => {
+      if (!el || el.isConnected === false) return false;
+      const cs = getComputedStyle(el);
+      if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || parseFloat(cs.opacity) === 0) return false;
+      for (let cur = el.parentElement, hops = 0; cur && hops < 50; cur = cur.parentElement, hops += 1) {
+        const pcs = getComputedStyle(cur);
+        if (pcs && (pcs.display === 'none' || parseFloat(pcs.opacity) === 0)) return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+      const vis = (e) => e && !e.disabled && isVisible(e);
       const btns = Array.from(document.querySelectorAll('button, [role="button"]')).filter(vis);
       const opt = btns.find((e) => /天连胜|day\s+streak/i.test(e.innerText || ''));
       if (!opt) return false;
@@ -182,7 +208,18 @@ async function pickStreakGoal(p) {
   await p.waitForTimeout(900);
   const confirmed = await guard(
     p.evaluate(() => {
-      const vis = (e) => e && e.offsetParent !== null && !e.disabled;
+      const isVisible = (el) => {
+      if (!el || el.isConnected === false) return false;
+      const cs = getComputedStyle(el);
+      if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || parseFloat(cs.opacity) === 0) return false;
+      for (let cur = el.parentElement, hops = 0; cur && hops < 50; cur = cur.parentElement, hops += 1) {
+        const pcs = getComputedStyle(cur);
+        if (pcs && (pcs.display === 'none' || parseFloat(pcs.opacity) === 0)) return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+      const vis = (e) => e && !e.disabled && isVisible(e);
       const nextBtn = document.querySelector('[data-test="player-next"]');
       if (vis(nextBtn)) {
         nextBtn.click();
@@ -221,8 +258,12 @@ async function clickContinue(p) {
   if (ok) return true;
   return guard(
     p.evaluate(() => {
-      const b = Array.from(document.querySelectorAll('button, a'))
-        .filter((x) => x.offsetParent !== null)
+      const b = Array.from(document.querySelectorAll('button, a, [role="button"]'))
+        .filter((x) => {
+          const cs = getComputedStyle(x);
+          const r = x.getBoundingClientRect();
+          return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) !== 0 && r.width > 0 && r.height > 0;
+        })
         .find((x) => /^\s*(继续|下一个|CONTINUE|NEXT)\s*$/i.test((x.innerText || '').trim()));
       if (!b) return false;
       b.click();
@@ -400,6 +441,17 @@ process.on('uncaughtException', (e) => {
             listenQuitAttempts += 1;
             log(`   听音配对题（要听音频），尝试退出这一课（${listenQuitAttempts}/2）`);
             await p.evaluate(() => {
+              const isVisible = (el) => {
+      if (!el || el.isConnected === false) return false;
+      const cs = getComputedStyle(el);
+      if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || parseFloat(cs.opacity) === 0) return false;
+      for (let cur = el.parentElement, hops = 0; cur && hops < 50; cur = cur.parentElement, hops += 1) {
+        const pcs = getComputedStyle(cur);
+        if (pcs && (pcs.display === 'none' || parseFloat(pcs.opacity) === 0)) return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
               const selectors = [
                 '[data-test="quit-button"]',
                 '[data-test="player-quit"]',
@@ -408,11 +460,7 @@ process.on('uncaughtException', (e) => {
                 '[aria-label="关闭"]',
                 '[aria-label="Close"]',
               ];
-              const isVis = (e) => {
-                if (!e || e.disabled || e.offsetParent === null) return false;
-                const r = e.getBoundingClientRect();
-                return r.width > 0 && r.height > 0;
-              };
+              const isVis = (e) => !!e && !e.disabled && isVisible(e);
               for (const sel of selectors) {
                 const hit = Array.from(document.querySelectorAll(sel)).find(isVis);
                 if (hit) { hit.click(); return sel; }
@@ -421,10 +469,21 @@ process.on('uncaughtException', (e) => {
             }).catch(() => {});
             await p.waitForTimeout(2000);
             await p.evaluate(() => {
+              const isVisible = (el) => {
+      if (!el || el.isConnected === false) return false;
+      const cs = getComputedStyle(el);
+      if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || parseFloat(cs.opacity) === 0) return false;
+      for (let cur = el.parentElement, hops = 0; cur && hops < 50; cur = cur.parentElement, hops += 1) {
+        const pcs = getComputedStyle(cur);
+        if (pcs && (pcs.display === 'none' || parseFloat(pcs.opacity) === 0)) return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
               const confirm = document.querySelector('[data-test="quit-button-confirm"]');
-              if (confirm && confirm.offsetParent !== null) { confirm.click(); return; }
-              const t = Array.from(document.querySelectorAll('button')).find(
-                (e) => e.offsetParent !== null && /^\s*(退出|确定|继续退出|End session|Quit|Leave|Yes)\s*$/i.test((e.innerText || '').trim())
+              if (confirm && !confirm.disabled && isVisible(confirm)) { confirm.click(); return; }
+              const t = Array.from(document.querySelectorAll('button, [role="button"]')).find(
+                (e) => !e.disabled && isVisible(e) && /^\s*(退出|确定|继续退出|End session|Quit|Leave|Yes)\s*$/i.test((e.innerText || '').trim())
               );
               if (t) t.click();
             }).catch(() => {});
