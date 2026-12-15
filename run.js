@@ -11,7 +11,7 @@ const { solve, invalidate, learn, hintKey } = require('./lib/solver');
 const { apply, submit, SEL } = require('./lib/answer');
 const { gotoPath, enterLesson } = require('./lib/nav');
 const { runStory } = require('./lib/story');
-const { shouldStopAfterSettle, shouldStopAfterTimeout } = require('./lib/run-control');
+const { shouldStopAfterSettle, shouldStopAfterTimeout, shouldStopAfterListenQuit, exitCodeForReport } = require('./lib/run-control');
 
 const argv = process.argv.slice(2);
 const arg = (n, d) => {
@@ -49,7 +49,17 @@ function saveLog(extra) {
   return f;
 }
 
-// 每条结束路径都走这里：存日志，最后一行打印 RESULT——Alma 定时任务只认这一行判断今天成没成
+function isLearnUrl(url) {
+  if (/\/learn\b/.test(url)) return true;
+  try {
+    const u = new URL(url);
+    return u.pathname === '/' && (u.origin === new URL(BASE).origin || /duolingo\.(com|cn)$/i.test(u.hostname));
+  } catch {
+    return false;
+  }
+}
+
+// 每条结束路径都走这里：存日志，最后一行打印 RESULT——外部调用方/Agent 只认这一行和退出码判断结果
 function finish(report, extra) {
   const f = saveLog(extra || JSON.stringify(report, null, 1));
   log('日志:', f);
@@ -69,7 +79,7 @@ async function readQuestsOnce(p) {
     const seen = new Map();
     for (const q of out) {
       if (!/[\u4e00-\u9fa5a-zA-Z]/.test(q.label)) continue;
-      if (/特别任务\s*\d+\s*天|完成\s*40\s*项特别任务/.test(q.label)) continue;
+      if (/特别任务\s*\d+\s*天|完成\s*40\s*项特别任务|\d+\s*days?\s*left|Complete\s+\d+\s+quests/i.test(q.label)) continue;
       if (seen.has(q.label)) continue;
       seen.set(q.label, q);
     }
@@ -81,7 +91,8 @@ async function readQuestsOnce(p) {
 async function readQuestsFromPath(p) {
   return p.evaluate(() => {
     const t = document.body ? document.body.innerText : '';
-    const i = t.indexOf('每日特别任务');
+    const hit = t.match(/每日特别任务|Daily Quests/i);
+    const i = hit ? hit.index : -1;
     const seg = i >= 0 ? t.slice(i, i + 600) : t;
     const items = [];
     const re = /([^\n]+)\n\s*(\d+)\s*\/\s*(\d+)/g;
@@ -89,7 +100,7 @@ async function readQuestsFromPath(p) {
     while ((m = re.exec(seg)) && items.length < 3) {
       const label = m[1].trim();
       if (!label || /^\d+\s*\/\s*\d+$/.test(label)) continue;
-      if (/显示全部|特别任务/.test(label)) continue;
+      if (/显示全部|特别任务|View all|Daily Quests/i.test(label)) continue;
       if (items.some((x) => x.label === label)) continue;
       items.push({ label, done: Number(m[2]), total: Number(m[3]) });
     }
@@ -100,18 +111,33 @@ async function readQuestsFromPath(p) {
 // 把结算流程点到底：直到回到学习路径为止，中途不导航走
 async function settle(p, maxSteps = 10) {
   for (let i = 0; i < maxSteps; i++) {
-    if (/\/learn|duolingo\.cn\/?$/.test(p.url())) return true;
+    if (isLearnUrl(p.url())) return true;
     const info = await p.evaluate(() => ({
       url: location.href,
       tail: (document.body ? document.body.innerText : '').replace(/\n{2,}/g, '\n').slice(-260),
-      buttons: Array.from(document.querySelectorAll('button, a'))
-        .filter((b) => b.offsetParent !== null)
+      buttons: Array.from(document.querySelectorAll('button, a, [role="button"]'))
+        .filter((b) => {
+          const cs = getComputedStyle(b);
+          const r = b.getBoundingClientRect();
+          return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) !== 0 && r.width > 0 && r.height > 0;
+        })
         .map((b) => ((b.innerText || '').trim() || b.getAttribute('data-test') || '?').slice(0, 24))
         .slice(0, 10),
     }));
     log('   [结算]', info.url, '| 按钮:', JSON.stringify(info.buttons), '| 文本尾:', info.tail.replace(/\n/g, ' / ').slice(-120));
 
     const clicked = await p.evaluate(() => {
+      const isVisible = (el) => {
+      if (!el || el.isConnected === false) return false;
+      const cs = getComputedStyle(el);
+      if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || parseFloat(cs.opacity) === 0) return false;
+      for (let cur = el.parentElement, hops = 0; cur && hops < 50; cur = cur.parentElement, hops += 1) {
+        const pcs = getComputedStyle(cur);
+        if (pcs && (pcs.display === 'none' || parseFloat(pcs.opacity) === 0)) return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
       const pri = [
         '[data-test="session-end-continue"]',
         '[data-test="legendary-session-end-continue"]',
@@ -120,10 +146,10 @@ async function settle(p, maxSteps = 10) {
       ];
       for (const s of pri) {
         const e = document.querySelector(s);
-        if (e && e.offsetParent !== null) { e.click(); return s; }
+        if (e && isVisible(e)) { e.click(); return s; }
       }
-      const b = Array.from(document.querySelectorAll('button, a'))
-        .filter((x) => x.offsetParent !== null)
+      const b = Array.from(document.querySelectorAll('button, a, [role="button"]'))
+        .filter((x) => isVisible(x))
         .find((x) => /^\s*(继续|下一个|完成|结束|领取|好的|CONTINUE|NEXT|DONE|CLAIM|OK)\s*$/i.test((x.innerText || '').trim()));
       if (b) { b.click(); return 'text:' + (b.innerText || '').trim(); }
       return null;
@@ -131,7 +157,7 @@ async function settle(p, maxSteps = 10) {
     if (!clicked) return false;
     await p.waitForTimeout(2500);
   }
-  return /\/learn|duolingo\.cn\/?$/.test(p.url());
+  return isLearnUrl(p.url());
 }
 
 // 任务页有时渲染慢，读不到就重试；读三次还空才算真失败
@@ -153,6 +179,66 @@ const allDone = (qs) => qs.length >= 3 && qs.every((q) => q.done >= q.total);
 
 
 // 点「继续 / 下一个」（普通课程），优先 player-next，其次按文案找按钮。故事页走 lib/story.js。
+// 「设下一个新的连胜目标！」这类里程碑页：先选一个目标，再点确认
+async function pickStreakGoal(p) {
+  const picked = await guard(
+    p.evaluate(() => {
+      const isVisible = (el) => {
+      if (!el || el.isConnected === false) return false;
+      const cs = getComputedStyle(el);
+      if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || parseFloat(cs.opacity) === 0) return false;
+      for (let cur = el.parentElement, hops = 0; cur && hops < 50; cur = cur.parentElement, hops += 1) {
+        const pcs = getComputedStyle(cur);
+        if (pcs && (pcs.display === 'none' || parseFloat(pcs.opacity) === 0)) return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+      const vis = (e) => e && !e.disabled && isVisible(e);
+      const btns = Array.from(document.querySelectorAll('button, [role="button"]')).filter(vis);
+      const opt = btns.find((e) => /天连胜|day\s+streak/i.test(e.innerText || ''));
+      if (!opt) return false;
+      opt.click();
+      return true;
+    }),
+    6000,
+    false
+  );
+  if (!picked) return false;
+  await p.waitForTimeout(900);
+  const confirmed = await guard(
+    p.evaluate(() => {
+      const isVisible = (el) => {
+      if (!el || el.isConnected === false) return false;
+      const cs = getComputedStyle(el);
+      if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || parseFloat(cs.opacity) === 0) return false;
+      for (let cur = el.parentElement, hops = 0; cur && hops < 50; cur = cur.parentElement, hops += 1) {
+        const pcs = getComputedStyle(cur);
+        if (pcs && (pcs.display === 'none' || parseFloat(pcs.opacity) === 0)) return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+      const vis = (e) => e && !e.disabled && isVisible(e);
+      const nextBtn = document.querySelector('[data-test="player-next"]');
+      if (vis(nextBtn)) {
+        nextBtn.click();
+        return true;
+      }
+      const btns = Array.from(document.querySelectorAll('button, [role="button"]')).filter(vis);
+      const go = btns.find((e) => /^\s*(我可以[!！]?|继续|确定|确认|完成|提交|稍后选择|稍后再说|跳过|Commit to my goal|Commit|Continue|I can do it[!！]?|Let's go[!！]?|Not now|Maybe later|Skip|No thanks)\s*$/i.test((e.innerText || '').trim()));
+      if (!go) return false;
+      go.click();
+      return true;
+    }),
+    6000,
+    false
+  );
+  if (!confirmed) return false;
+  await p.waitForTimeout(1200);
+  return true;
+}
+
 async function clickContinue(p) {
   const box = await guard(
     p.evaluate(() => {
@@ -172,8 +258,12 @@ async function clickContinue(p) {
   if (ok) return true;
   return guard(
     p.evaluate(() => {
-      const b = Array.from(document.querySelectorAll('button, a'))
-        .filter((x) => x.offsetParent !== null)
+      const b = Array.from(document.querySelectorAll('button, a, [role="button"]'))
+        .filter((x) => {
+          const cs = getComputedStyle(x);
+          const r = x.getBoundingClientRect();
+          return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) !== 0 && r.width > 0 && r.height > 0;
+        })
         .find((x) => /^\s*(继续|下一个|CONTINUE|NEXT)\s*$/i.test((x.innerText || '').trim()));
       if (!b) return false;
       b.click();
@@ -264,13 +354,15 @@ process.on('uncaughtException', (e) => {
   const ctx = await launch({ headless: !HEADED });
   const p = page(ctx);
   let report = {};
+  let exitCode = 0;
 
   try {
     if (!(await isLoggedIn(p))) {
       log('未登录，停止');
-      finish({ ok: false, error: 'not-logged-in' });
-      await ctx.close();
-      process.exit(2);
+      report = { ok: false, error: 'not-logged-in' };
+      exitCode = exitCodeForReport(report);
+      finish({ ...report, exitCode });
+      return;
     }
     log('登录态 OK');
 
@@ -280,8 +372,9 @@ process.on('uncaughtException', (e) => {
 
     if (allDone(before.quests) && !FORCE_ACTIVITIES) {
       log('三项已全部完成，不开额外课程（未指定 --force-activities）');
-      finish({ ...report, ok: true, activities: 0, note: 'already-complete' });
-      await ctx.close();
+      report = { ...report, ok: true, activities: 0, note: 'already-complete' };
+      exitCode = exitCodeForReport(report);
+      finish({ ...report, exitCode });
       return;
     }
     if (allDone(before.quests) && FORCE_ACTIVITIES) {
@@ -303,6 +396,7 @@ process.on('uncaughtException', (e) => {
       if (!entered.ok) {
         const shot = `${SHOT_DIR}/enter-failed-${Date.now()}.png`;
         await p.screenshot({ path: shot }).catch(() => {});
+        report.enterFailed = { ...entered, shot };
         log('进不了课程:', JSON.stringify(entered), '截图:', shot);
         break;
       }
@@ -333,6 +427,7 @@ process.on('uncaughtException', (e) => {
       let stuck = 0;
       let idle = 0;
       let errors = 0;
+      let listenQuitAttempts = 0;
       while (kind === 'lesson' && timeLeft() > 90 * 1000) {
         try {
         let s = await guard(dom.lesson(p), 15000, { present: false, url: 'timeout' });
@@ -340,8 +435,76 @@ process.on('uncaughtException', (e) => {
           // 没有题目容器：过渡提示（如「要不要玩点刺激的？」）或课程结束页，点继续往下走；
           // 只有离开 /lesson 才算这一课结束，中间提示不算
           if (!/\/lesson/.test(p.url())) { log('已离开课程，活动结束'); break; }
+          // 听音配对这类题要真听音频，脚本做不了：尝试退出这一课（最多 2 次），退不出立刻停手留现场
+          const listenOnly = /选择配对|听音配对|Listen and match/i.test(String(s.bodyText || ''));
+          if (listenOnly) {
+            listenQuitAttempts += 1;
+            log(`   听音配对题（要听音频），尝试退出这一课（${listenQuitAttempts}/2）`);
+            await p.evaluate(() => {
+              const isVisible = (el) => {
+      if (!el || el.isConnected === false) return false;
+      const cs = getComputedStyle(el);
+      if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || parseFloat(cs.opacity) === 0) return false;
+      for (let cur = el.parentElement, hops = 0; cur && hops < 50; cur = cur.parentElement, hops += 1) {
+        const pcs = getComputedStyle(cur);
+        if (pcs && (pcs.display === 'none' || parseFloat(pcs.opacity) === 0)) return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+              const selectors = [
+                '[data-test="quit-button"]',
+                '[data-test="player-quit"]',
+                '[aria-label="退出"]',
+                '[aria-label="Quit"]',
+                '[aria-label="关闭"]',
+                '[aria-label="Close"]',
+              ];
+              const isVis = (e) => !!e && !e.disabled && isVisible(e);
+              for (const sel of selectors) {
+                const hit = Array.from(document.querySelectorAll(sel)).find(isVis);
+                if (hit) { hit.click(); return sel; }
+              }
+              return null;
+            }).catch(() => {});
+            await p.waitForTimeout(2000);
+            await p.evaluate(() => {
+              const isVisible = (el) => {
+      if (!el || el.isConnected === false) return false;
+      const cs = getComputedStyle(el);
+      if (!cs || cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || parseFloat(cs.opacity) === 0) return false;
+      for (let cur = el.parentElement, hops = 0; cur && hops < 50; cur = cur.parentElement, hops += 1) {
+        const pcs = getComputedStyle(cur);
+        if (pcs && (pcs.display === 'none' || parseFloat(pcs.opacity) === 0)) return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+              const confirm = document.querySelector('[data-test="quit-button-confirm"]');
+              if (confirm && !confirm.disabled && isVisible(confirm)) { confirm.click(); return; }
+              const t = Array.from(document.querySelectorAll('button, [role="button"]')).find(
+                (e) => !e.disabled && isVisible(e) && /^\s*(退出|确定|继续退出|End session|Quit|Leave|Yes)\s*$/i.test((e.innerText || '').trim())
+              );
+              if (t) t.click();
+            }).catch(() => {});
+            await p.waitForTimeout(1500);
+            if (!/\/lesson/.test(p.url())) { log('已离开课程，活动结束'); break; }
+            if (shouldStopAfterListenQuit(listenQuitAttempts, p.url())) {
+              log('   听音配对连续 2 次未能退出课程，停止本轮并保留现场');
+              report.stuckQuestion = { question: questions, type: 'listenOnly', reason: 'listen-quit-failed', attempts: listenQuitAttempts };
+              unsafeActivityStop = true;
+              preserveCurrentPage = true;
+              break;
+            }
+            continue;
+          }
           idle += 1;
           if (idle > 8) { log('连续 8 次没有题目也推进不了，停止本轮并保留现场'); unsafeActivityStop = true; preserveCurrentPage = true; break; }
+          if (await pickStreakGoal(p)) {
+            log('   连胜目标页：已选目标并确认');
+            idle = 0;
+            continue;
+          }
           const ok = await clickContinue(p);
           log(`   无题目页（${idle}）点继续 ${ok ? 'ok' : '没找到按钮'} | ${String(s.bodyText || '').replace(/\s+/g, ' ').slice(-80)}`);
           await p.waitForTimeout(1800);
@@ -375,8 +538,8 @@ process.on('uncaughtException', (e) => {
           break;
         }
 
-        if (d.action === 'skip' && !s.skip.length) {
-          log('   模型给不出答案，页面也没有跳过按钮，停止本轮并保留现场');
+        if (d.action === 'fail' || (d.action === 'skip' && !s.skip.length)) {
+          log('   模型给不出合法答案，页面也没有跳过按钮，停止本轮并保留现场');
           report.stuckQuestion = { question: questions, type: s.type, reason: d.reason };
           unsafeActivityStop = true;
           preserveCurrentPage = true;
@@ -512,11 +675,15 @@ process.on('uncaughtException', (e) => {
       after: after.quests,
       elapsedMin: ((Date.now() - START) / 60000).toFixed(1),
     };
-    finish(report);
+    exitCode = exitCodeForReport(report);
+    finish({ ...report, exitCode });
   } catch (e) {
     log('异常:', e.message);
-    finish({ ...report, ok: false, error: e.message }, String(e.stack || e));
+    report = { ...report, ok: false, error: e.message };
+    exitCode = exitCodeForReport(report, true);
+    finish({ ...report, exitCode }, String(e.stack || e));
   } finally {
     await ctx.close().catch(() => {});
+    if (exitCode !== 0) process.exit(exitCode);
   }
 })();
