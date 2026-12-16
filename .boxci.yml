@@ -1,0 +1,4 @@
+# 测试（boxci run test）：纯 Node、不开浏览器，在本机跑
+stages:
+  test: [npm test]
+local: [test]
