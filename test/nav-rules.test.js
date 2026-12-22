@@ -200,6 +200,10 @@ test('Rule 8: chest opens directly — bubble then chest button; disabled or dec
   // 禁用和纯「宝箱」图标不是可点宝箱
   assert.deepEqual(nav.chestControls([openedBtn, plainChest, chestBtn]).map((c) => c.aria), ['打开宝箱']);
   assert.equal(nav.pickChestTarget([openedBtn, plainChest]), null);
+  // 「打开这个部分的指南」不是宝箱，不能被当成宝箱点
+  const guide = { tag: 'A', aria: '打开这个部分的指南', text: '指南', onTop: true, inView: true, area: 5271, dist: 10 };
+  assert.equal(nav.pickChestTarget([guide]), null);
+  assert.deepEqual(nav.chestControls([guide, bubble]).map((c) => c.text), ['打开']);
 });
 
 test('Rule 9: overlay dismissal closes popups/ads by close labels, never lesson entry labels', () => {
