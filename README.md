@@ -99,7 +99,7 @@ When a run stops partway through a lesson or story, it saves a screenshot and th
 
 ## Using with any CLI / coding agent
 
-See [SKILL.md](SKILL.md) for the agent-agnostic runbook: standard command, `RESULT` / exit-code handling, default stop behavior when quests are already complete, and strict bounded self-repair rules.
+See [SKILL.md](SKILL.md) for the agent-agnostic runbook: the Agent-mode `wait` → decide → `answer` loop, standard model-mode command, `RESULT` / exit-code handling, default stop behavior when quests are already complete, and the rule to report stuck evidence to the user instead of editing code on its own.
 
 ## How it fits together
 
@@ -129,7 +129,7 @@ Set `DUO_VERBOSE=1` to log each question sent to the model.
 | `run.js` | Main flow: check quests → enter lesson → answer → settle → re-check |
 | `agent.js` | File-handshake helper for waiting for questions and submitting decisions |
 | `lib/agent-bridge.js` | Agent session lifecycle, atomic question files, validation and fallback |
-| `SKILL.md` | Agent-agnostic execution & bounded self-repair instructions |
+| `SKILL.md` | Agent-agnostic execution runbook, Agent-mode loop, and stuck-evidence handoff |
 | `lib/browser.js` | Starts Chrome with persistent profile (`.profile/`), checks login |
 | `lib/nav.js` | Learning path navigation (bilingual ZH/EN fallback) |
 | `lib/dom.js` | Reads question structure and right/wrong feedback from the real page |

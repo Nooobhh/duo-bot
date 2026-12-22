@@ -99,7 +99,7 @@ node run.js --headed   # 看着它跑
 
 ## 通用 Agent 接入
 
-根目录提供 [SKILL.md](SKILL.md)，沉淀了标准运行命令、`RESULT` 与退出码判定、三项已满的默认停止/交互询问规则，以及有限自修复边界（先看现场图再改、限改 `lib/*.js`、白名单卡点、最多重跑一次），任意 CLI/编码 Agent 读完即可接管。
+根目录提供 [SKILL.md](SKILL.md)，写清了 Agent 模式的 `wait` → 决定 → `answer` 循环、模型模式的标准运行命令、`RESULT` 与退出码判定、三项已满的默认停止/交互询问规则，以及卡住时把现场交还用户决定是否修改、不自行改代码的规则，任意 CLI/编码 Agent 读完即可接管。
 
 ## 整体结构
 
@@ -129,7 +129,7 @@ node run.js --force-activities --max-activities 10   # 稳定性测试：任务�
 | `run.js` | 主流程：任务核对 → 进课 → 逐题作答 → 结算 → 复核 |
 | `agent.js` | 文件交接助手：等待题目并提交决策 |
 | `lib/agent-bridge.js` | Agent 会话、原子题目文件、答案校验与回退 |
-| `SKILL.md` | 通用 Agent 执行与有限自修复指南 |
+| `SKILL.md` | 通用 Agent 执行指南、Agent 模式循环与卡住现场交接 |
 | `lib/browser.js` | 启动带持久化配置（`.profile/`）的 Chrome，登录检测 |
 | `lib/nav.js` | 学习路径导航（`data-test` 优先 + 中英双语兜底） |
 | `lib/dom.js` | 从真实页面读题（题干、空位、词块、选项、配对词块）和对错反馈 |
