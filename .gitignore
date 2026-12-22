@@ -1,6 +1,6 @@
 .profile/
 shots/
-node_modules/
+node_modules
 .cache/
 .claude/
 docs/specs
