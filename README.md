@@ -19,7 +19,18 @@ You have a Duolingo account and want the three daily quests done automatically w
 npm install
 ```
 
-**2 · Configure an OpenAI-compatible model.**
+**2 · Choose how questions are answered.** Model mode uses an OpenAI-compatible API; for a CLI agent's own model, skip model configuration and use Agent mode:
+
+```bash
+node run.js --agent-io --headed
+# in another terminal / agent loop:
+node agent.js wait
+node agent.js answer '{"action":"pick","index":0}'
+```
+
+See [SKILL.md](SKILL.md) for the complete wait → decide → answer loop. Agent mode is usable as a skill from any shell-capable CLI agent (Claude Code, Alma, Codex, etc.). Model environment variables are optional and used only as fallback after an agent timeout or invalid retry.
+
+**Model mode · configure an OpenAI-compatible model.**
 
 ```bash
 export DUO_API_BASE="https://api.openai.com/v1"   # or OPENAI_BASE_URL
@@ -58,6 +69,11 @@ Lessons and Stories are both handled. Listening and speaking questions are skipp
 | `--max-minutes N` | 60 | Time budget for the run |
 | `--headed` | off | Show the browser window |
 | `--force-activities` | off | Do N activities even when the quests are done (for stability tests) |
+| `--agent-io` | off | Use file-based questions for an external CLI agent (`DUO_ANSWERER=agent` also enables it) |
+
+## Agent answers without a model API
+
+Run `node run.js --agent-io` (or set `DUO_ANSWERER=agent`) and loop through `node agent.js wait` → decide using your CLI agent's own model → `node agent.js answer '<JSON>'`. The helper supports `--file` and stdin (`-`) too. Questions request one `order`, `pick`, `type`, `pairs`, or `skip` decision. See [SKILL.md](SKILL.md) for full command and exit-code handling. Any shell-capable CLI agent can use this skill; model API variables are optional fallback only.
 
 ## Answers from a model
 
@@ -111,6 +127,8 @@ Set `DUO_VERBOSE=1` to log each question sent to the model.
 | Path | What |
 |---|---|
 | `run.js` | Main flow: check quests → enter lesson → answer → settle → re-check |
+| `agent.js` | File-handshake helper for waiting for questions and submitting decisions |
+| `lib/agent-bridge.js` | Agent session lifecycle, atomic question files, validation and fallback |
 | `SKILL.md` | Agent-agnostic execution & bounded self-repair instructions |
 | `lib/browser.js` | Starts Chrome with persistent profile (`.profile/`), checks login |
 | `lib/nav.js` | Learning path navigation (bilingual ZH/EN fallback) |

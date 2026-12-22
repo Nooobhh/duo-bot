@@ -7,7 +7,9 @@ const fs = require('fs');
 const path = require('path');
 const { launch, page, isLoggedIn, dismissCookies, BASE, SHOT_DIR } = require('./lib/browser');
 const dom = require('./lib/dom');
-const { solve, invalidate, learn, hintKey } = require('./lib/solver');
+const solver = require('./lib/solver');
+const { solve, invalidate, learn, hintKey } = solver;
+const agentBridge = require('./lib/agent-bridge');
 const { apply, submit, SEL } = require('./lib/answer');
 const { gotoPath, enterLesson } = require('./lib/nav');
 const { runStory } = require('./lib/story');
@@ -23,6 +25,9 @@ const MAX_MIN = Number(arg('max-minutes', 60));
 const HEADED = argv.includes('--headed');
 // 仅用于用户明确要求的稳定性测试：忽略日常任务已完成护栏，按 max-activities 跑满数量。
 const FORCE_ACTIVITIES = argv.includes('--force-activities');
+const AGENT_IO = argv.includes('--agent-io') || process.env.DUO_ANSWERER === 'agent';
+const agentSession = AGENT_IO ? agentBridge.createSession() : null;
+let agentQuestionId = 0;
 
 const START = Date.now();
 const LOG = [];
@@ -364,6 +369,7 @@ process.on('uncaughtException', (e) => {
       finish({ ...report, exitCode });
       return;
     }
+    if (AGENT_IO) log('=== AGENT mode: file-based answers enabled ===');
     log('登录态 OK');
 
     const before = await readQuests(p);
@@ -407,7 +413,10 @@ process.on('uncaughtException', (e) => {
       let stopRoundForStuckQuestion = false;
       let unsafeActivityStop = false;
       if (kind === 'story') {
-        const r = await runStory(p, { solve, log, maxMs: Math.max(60 * 1000, timeLeft() - 60 * 1000) });
+        const answerQuestion = AGENT_IO
+          ? (q) => agentBridge.ask(agentSession, q, ++agentQuestionId, { log, cacheDecision: solver.cacheDecision })
+          : solve;
+        const r = await runStory(p, { solve: answerQuestion, log, maxMs: Math.max(60 * 1000, timeLeft() - 60 * 1000) });
         questions += r.answered;
         wrong += r.wrongPicks;
         log(`=== 故事 ${r.ok ? '完成' : '未完成'}：${r.reason}（步数 ${r.steps}，旁白 ${r.lines} 句，答题 ${r.answered} 次，其中选错 ${r.wrongPicks} 次）`);
@@ -527,7 +536,9 @@ process.on('uncaughtException', (e) => {
 
         const q = toQuestion(s);
         if (process.env.DUO_VERBOSE) log(`   Q ${JSON.stringify(q)}`);
-        const d = await solve(q);
+        const d = AGENT_IO
+          ? await agentBridge.ask(agentSession, q, ++agentQuestionId, { log, cacheDecision: solver.cacheDecision })
+          : await solve(q);
         log(`#${questions} ${s.type} | ${d.action}${d.cached ? '(cache)' : ''}${d.netRetries ? `（接口重试 ${d.netRetries} 次）` : ''} ${JSON.stringify(d).slice(0, 160)}`);
 
         if (d.error) {
@@ -684,6 +695,10 @@ process.on('uncaughtException', (e) => {
     finish({ ...report, exitCode }, String(e.stack || e));
   } finally {
     await ctx.close().catch(() => {});
+    if (agentSession) {
+      agentBridge.atomicJson(path.join(agentSession.dir, 'result.json'), { report: { ...report, exitCode }, exitCode });
+      agentBridge.clearPointer(agentSession);
+    }
     if (exitCode !== 0) process.exit(exitCode);
   }
 })();

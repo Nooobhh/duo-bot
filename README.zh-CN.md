@@ -19,7 +19,18 @@
 npm install
 ```
 
-**2 · 配置 OpenAI 兼容模型环境变量。**
+**2 · 选择答题方式。** 可配置 OpenAI 兼容模型；也可不配置模型，直接用 CLI Agent 自带的模型：
+
+```bash
+node run.js --agent-io --headed
+# 在另一个终端 / Agent 中循环：
+node agent.js wait
+node agent.js answer '{"action":"pick","index":0}'
+```
+
+完整的 wait → decide → answer 循环见 [SKILL.md](SKILL.md)。任何支持 shell 的 CLI Agent（Claude Code、Alma、Codex 等）都可把它当作 skill 使用。Agent 模式下模型环境变量可选，只在 Agent 超时或纠错仍无效时作为回退。
+
+**模型模式 · 配置 OpenAI 兼容模型环境变量。**
 
 ```bash
 export DUO_API_BASE="https://api.openai.com/v1"   # 或 OPENAI_BASE_URL
@@ -58,6 +69,11 @@ node run.js --headed   # 看着它跑
 | `--max-minutes N` | 60 | 这一轮的时间上限 |
 | `--headed` | 关 | 显示浏览器窗口 |
 | `--force-activities` | 关 | 任务已完成也照样做满 N 节（稳定性测试用） |
+| `--agent-io` | 关 | 通过文件交接让外部 CLI Agent 答题（也可设 `DUO_ANSWERER=agent`） |
+
+## Agent 模式（无需模型 API）
+
+运行 `node run.js --agent-io`（或设置 `DUO_ANSWERER=agent`），循环执行 `node agent.js wait` → 用 CLI Agent 自带模型决定 → `node agent.js answer '<JSON>'`。也支持 `--file` 和标准输入 `-`。每题要求一个 `order`、`pick`、`type`、`pairs` 或 `skip` 动作。完整命令与退出码说明见 [SKILL.md](SKILL.md)。任何支持 shell 的 CLI Agent 都可使用此 skill；模型 API 环境变量可选，仅作为回退。
 
 ## 交给模型作答
 
@@ -111,6 +127,8 @@ node run.js --force-activities --max-activities 10   # 稳定性测试：任务�
 | 路径 | 作用 |
 |---|---|
 | `run.js` | 主流程：任务核对 → 进课 → 逐题作答 → 结算 → 复核 |
+| `agent.js` | 文件交接助手：等待题目并提交决策 |
+| `lib/agent-bridge.js` | Agent 会话、原子题目文件、答案校验与回退 |
 | `SKILL.md` | 通用 Agent 执行与有限自修复指南 |
 | `lib/browser.js` | 启动带持久化配置（`.profile/`）的 Chrome，登录检测 |
 | `lib/nav.js` | 学习路径导航（`data-test` 优先 + 中英双语兜底） |

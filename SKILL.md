@@ -1,22 +1,32 @@
 ---
 name: duo-bot
-description: Complete Duolingo daily quests with duo-bot from any CLI agent. Use when asked to run daily practice, interpret RESULT output, or investigate a stuck duo-bot run within strict repair limits.
+description: Complete Duolingo daily quests with duo-bot from any CLI agent. Use when asked to run daily practice, interpret RESULT output, or investigate a stuck duo-bot run.
 ---
 
 # Duolingo daily practice
 
-Run commands from the repository root. Use Node.js, Google Chrome and the installed Playwright dependency (`npm install` if needed). Never operate the browser manually on the user's behalf.
+Run commands from the repository root. Use Node.js, Google Chrome and installed Playwright (`npm install` if needed). Never operate the browser manually on the user's behalf.
 
-## Configure
+## Agent mode (no model API)
 
-Read model configuration from the environment; never print keys or write them into source files:
+Any shell-capable CLI agent (Claude Code, Alma, Codex, etc.) can answer using its own model; no model API environment is needed. Start the run in the background, then repeatedly ask for a question, decide, and answer:
 
-- Base URL: `DUO_API_BASE` or `OPENAI_BASE_URL` (required; an OpenAI-compatible base URL or full `/chat/completions` endpoint).
-- Key: `DUO_API_KEY` or `OPENAI_API_KEY` (required except for localhost / 127.0.0.1 endpoints).
-- Model: `DUO_MODEL` or `OPENAI_MODEL` (required; no default).
-- Optional site: `DUO_BASE_URL` (default `https://www.duolingo.com`).
-- Optional browser locale: `DUO_LOCALE` (default `zh-CN`).
-- Optional browser time zone: `DUO_TZ` (default `Asia/Shanghai`).
+```sh
+node run.js --agent-io --max-activities 8 --max-minutes 50 > /tmp/duo-run.log 2>&1 &
+node agent.js wait
+node agent.js answer '{"action":"pick","index":0}'
+node agent.js wait
+```
+
+Use `DUO_ANSWERER=agent` instead of the flag if preferred. `wait` prints the current question id, allowed actions, and question JSON. Choose a decision that matches the question and answer with `node agent.js answer '<decision JSON>'`; alternatively use `node agent.js answer --file path` or `node agent.js answer -` (stdin). Repeat `wait` → decide → `answer` until `wait` prints `RESULT {...}` as its last line. If an answer fails validation, `wait` shows the same question again with the rejection reason; submit one corrected answer.
+
+Decision formats are: `{"action":"order","picks":[...]}`, `{"action":"pick","index":0}`, `{"action":"type","text":"..."}`, `{"action":"pairs","pairs":[["...","..."]]}`, or `{"action":"skip","reason":"..."}`. Only use actions listed for the request; skip is unavailable when `noSkip` is true. If an optional model configuration (`DUO_API_BASE`/`DUO_API_KEY`/`DUO_MODEL` or `OPENAI_*`) exists, it is used only as fallback after agent timeout or an invalid retry. Timeout defaults to 600 seconds (`DUO_AGENT_TIMEOUT`).
+
+Exit codes: 0 complete, 2 not logged in, 3 incomplete/stuck, 1 runtime error. The session files live under `.cache/agent` (or `DUO_AGENT_DIR`); the run removes `current.json` on finish and saves `result.json` in its session.
+
+## Model mode
+
+Without agent mode, configure an OpenAI-compatible API using `DUO_API_BASE` or `OPENAI_BASE_URL`, `DUO_API_KEY` or `OPENAI_API_KEY`, and `DUO_MODEL` or `OPENAI_MODEL`. A key can be omitted for localhost endpoints. Site/locale overrides: `DUO_BASE_URL` (default `https://www.duolingo.com`), `DUO_LOCALE` (default `zh-CN`), `DUO_TZ` (default `Asia/Shanghai`).
 
 ## Run and interpret
 
@@ -24,38 +34,21 @@ Read model configuration from the environment; never print keys or write them in
 node run.js --max-activities 8 --max-minutes 50
 ```
 
-Read both the exit status and the last stdout line, `RESULT {...}`. Keep its log and evidence paths when reporting:
+Read both exit status and the last stdout line, `RESULT {...}`. Keep its log and evidence paths when reporting:
 
 | Exit | Meaning | Next step |
 |---|---|---|
 | 0 | Complete, `ok: true`, no stuck/aborted activity | Finish |
-| 2 | `not-logged-in` | Stop; ask the user to run `node login.js` manually in a terminal |
-| 3 | Incomplete, stuck, entry failed, or model unavailable | Inspect evidence; apply only the limited repair flow below |
+| 2 | `not-logged-in` | Stop; ask the user to run `node login.js` manually |
+| 3 | Incomplete, stuck, entry failed, or model unavailable | Report result and evidence to user; ask whether/how to fix |
 | 1 | Uncaught exception / runtime error | Stop and report the error |
 
-When `ok: true` and `note: "already-complete"`, stop without extra lessons by default, especially unattended. In an interactive conversation only, ask whether the user wants extra practice. Run this only after their approval:
-
-```sh
-node run.js --force-activities --max-activities 3 --max-minutes 25
-```
+When `ok: true` and `note: "already-complete"`, stop without extra lessons by default. In an interactive conversation, ask whether the user wants extra practice before running `node run.js --force-activities --max-activities 3 --max-minutes 25`.
 
 On exit 2 or `not-logged-in`, stop immediately. Tell the user to run `node login.js` themselves. Do not attempt authentication, manipulate credentials, retry login, or repair the login flow.
 
-## Limited self-repair
+## Stuck runs and evidence
 
-Only consider repair for `card-entry-not-found`, `no-start-bubble`, `stuckQuestion`, `storyStuck`, or failure to enter a lesson.
+When a run ends stuck or with exit code 3, report the `RESULT`, the last log lines, and the screenshot / `.html` / `.tree.json` evidence paths. Ask the user whether they want a fix and how to proceed. **Do not edit code or rule files by yourself**, and do not automatically learn rules or retry. Only make code changes after the user explicitly approves them. Known blocker areas that may help the user's decision: promotion overlays / chest and start-bubble navigation (`lib/nav.js`), radio/listen-and-match handling (`lib/nav.js`, `run.js`), and unrecognized question/story states (`lib/dom.js`, `lib/story.js`).
 
-1. **Inspect before editing.** Read `RESULT`, the latest `run-*.log`, and the associated `shots/` screenshot, `.html`, and `.tree.json` evidence. Missing evidence is not permission to guess. Do not change code based on speculation.
-2. **Whitelist only.** Repair only a demonstrated instance of one of these known blockers:
-   - Promotion / app-download overlays: `lib/nav.js` → `dismissPromo`.
-   - Obscured chest / start bubble: `lib/nav.js` → `openChest`, `pickCandidates` (`onTop`, `inView`, `area`).
-   - Start bubble not found due to scrolling: `lib/nav.js` → `enterLesson` scroll fallback.
-   - Radio / listen-and-match nodes: `lib/nav.js` → `deferRadio`; inspect `run.js` listenOnly quit handling.
-3. **Edit boundary.** Modify only `lib/*.js`. The `run.js` reference above is diagnostic only, not an exception to this boundary. If it needs a change outside `lib/*.js`, stop and report it for a developer. Run `npm test` after any allowed edit; do not retry a run with failing tests.
-4. **One retry only.** After a verified repair, rerun at most once with a reduced budget:
-   ```sh
-   node run.js --max-activities 5 --max-minutes 30
-   ```
-5. **Stop rule.** If the retry still gets stuck, or the blocker is outside the whitelist, stop immediately without further edits or runs. Briefly report progress, blocker, operations attempted, and the `shots/` evidence paths.
-
-Do not manually drive the browser, troubleshoot login, or change any external scheduler / scheduled-task configuration. Keep `.profile/`, `.cache/`, and `shots/` private; they contain session data and learning history.
+Do not manually drive the browser, troubleshoot login, or change external scheduler configuration. Keep `.profile/`, `.cache/`, and `shots/` private; they contain session data and learning history.
