@@ -214,3 +214,22 @@ test('Rule 9: overlay dismissal closes popups/ads by close labels, never lesson 
     assert.equal(nav.isOverlayCloseText(t), false, `must not close by: ${t}`);
   }
 });
+
+test('Rule 12: modal-free app promos are closed by promo copy + strict close label, radio cards are not stolen', () => {
+  assert.equal(typeof nav.isPromoCloseCandidate, 'function');
+  // 下载应用弹窗（无 role=dialog）：推广文案 + 不，谢谢
+  assert.equal(nav.isPromoCloseCandidate('不，谢谢', '随时随地，畅享多邻国移动学习的乐趣！ 下载应用 不，谢谢'), true);
+  assert.equal(nav.isPromoCloseCandidate('Close', 'Get the app — Duolingo mobile download'), true);
+  // 电台卡片里的延期按钮不能被当成推广弹窗关掉
+  assert.equal(nav.isPromoCloseCandidate('Not now', 'Duo Radio Listen +30 XP Maybe later Not now'), false);
+  assert.equal(nav.isPromoCloseCandidate('稍后选择', '听力练习 +30 经验 稍后选择'), false);
+  // 没有推广文案的普通按钮不算
+  assert.equal(nav.isPromoCloseCandidate('不，谢谢', '确认删除？ 取消 不，谢谢'), false);
+});
+
+test('Rule 13: jump-to-current-section button is recognized', () => {
+  assert.equal(typeof nav.isJumpToCurrentText, 'function');
+  assert.equal(nav.isJumpToCurrentText('前往当前部分'), true);
+  assert.equal(nav.isJumpToCurrentText('Go to current section'), true);
+  assert.equal(nav.isJumpToCurrentText('开始'), false);
+});
