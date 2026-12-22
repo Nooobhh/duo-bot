@@ -187,3 +187,26 @@ test('Rule 5: isElementVisible treats visible position:fixed elements (offsetPar
   };
   assert.equal(nav.isElementVisible(zeroSize, getStyle), false);
 });
+
+test('Rule 8: chest opens directly — bubble then chest button; disabled or decorative chest icons are ignored', () => {
+  const bubble = { tag: 'DIV', aria: '', text: '打开', onTop: true, inView: true, area: 3600, dist: 30 };
+  const chestBtn = { tag: 'BUTTON', aria: '打开宝箱', text: '打开', onTop: true, inView: true, area: 7200, dist: 20 };
+  const openedBtn = { tag: 'BUTTON', aria: '宝箱', text: '', disabled: true, area: 7200 };
+  const plainChest = { tag: 'BUTTON', aria: '宝箱', text: '', onTop: true, area: 7200 };
+  const occluded = { tag: 'BUTTON', aria: '打开宝箱', text: '打开', onTop: false, inView: true, area: 7200 };
+
+  // 气泡优先于宝箱按钮；被遮挡的排在最后
+  assert.deepEqual(nav.orderChestTargets([occluded, chestBtn, bubble]).map((c) => c.tag), ['DIV', 'BUTTON', 'BUTTON']);
+  // 禁用和纯「宝箱」图标不是可点宝箱
+  assert.deepEqual(nav.chestControls([openedBtn, plainChest, chestBtn]).map((c) => c.aria), ['打开宝箱']);
+  assert.equal(nav.pickChestTarget([openedBtn, plainChest]), null);
+});
+
+test('Rule 9: overlay dismissal closes popups/ads by close labels, never lesson entry labels', () => {
+  for (const t of ['关闭', '不，谢谢', '不, 谢谢', '稍后再说', '以后再说', '知道了', 'Close', 'Dismiss', 'No thanks', 'Maybe later', 'Not now']) {
+    assert.equal(nav.isOverlayCloseText(t), true, `should close: ${t}`);
+  }
+  for (const t of ['开始', 'Start lesson', '开始 +40 经验', '继续学习', 'Continue learning', '复习该部分']) {
+    assert.equal(nav.isOverlayCloseText(t), false, `must not close by: ${t}`);
+  }
+});

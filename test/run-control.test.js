@@ -150,3 +150,16 @@ test('Rule 7: validateTapAnswer refuses case-folded fallback when options have c
     null
   );
 });
+
+test('Rule 10: listening/speaking question types are skipped without a model call', () => {
+  const { isListenSpeakQuestion, shouldSkipQuestion } = require('../lib/run-control');
+  for (const type of ['listenMatch', 'listen', 'listenOnly', 'speak', 'speakTap', 'audio']) {
+    assert.equal(isListenSpeakQuestion(type), true, type);
+  }
+  assert.equal(isListenSpeakQuestion('translate'), false);
+  assert.equal(shouldSkipQuestion({ type: 'listenMatch', skip: ['跳过'] }), true);
+  assert.equal(shouldSkipQuestion({ type: 'speak', skip: ['Skip'] }), true);
+  assert.equal(shouldSkipQuestion({ type: 'speak', skip: [] }), false);
+  assert.equal(shouldSkipQuestion({ type: 'translate', skip: ['跳过'] }), false);
+  assert.equal(shouldSkipQuestion(null), false);
+});

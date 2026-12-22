@@ -11,9 +11,9 @@ const solver = require('./lib/solver');
 const { solve, invalidate, learn, hintKey } = solver;
 const agentBridge = require('./lib/agent-bridge');
 const { apply, submit, SEL } = require('./lib/answer');
-const { gotoPath, enterLesson } = require('./lib/nav');
+const { gotoPath, enterLesson, dismissOverlays } = require('./lib/nav');
 const { runStory } = require('./lib/story');
-const { shouldStopAfterSettle, shouldStopAfterTimeout, shouldStopAfterListenQuit, exitCodeForReport } = require('./lib/run-control');
+const { shouldStopAfterSettle, shouldStopAfterTimeout, shouldStopAfterListenQuit, exitCodeForReport, shouldSkipQuestion } = require('./lib/run-control');
 
 const argv = process.argv.slice(2);
 const arg = (n, d) => {
@@ -294,7 +294,10 @@ async function saveChallengeHtml(p, file) {
 async function waitAdvance(p, nonce, ms = 45000) {
   const t0 = Date.now();
   let clicks = 0;
+  let polls = 0;
   while (Date.now() - t0 < ms) {
+    // 规则：等下一题时空档里冒出来的弹窗 / 广告 / 卡片随手关掉
+    if (polls++ % 3 === 2 && (await dismissOverlays(p))) await p.waitForTimeout(400);
     const st = await dom.advanceState(p, nonce);
     if (!st.inLesson) return 'ended';
     // 这一题没了就交回主循环：下一题，或没有题目容器的页面（课程末尾的「传奇挑战」邀请等），后者由主循环的无题目页处理点「继续」
@@ -398,7 +401,7 @@ process.on('uncaughtException', (e) => {
       await gotoPath(p);
       await dismissCookies(p);
 
-      const entered = await enterLesson(p);
+      const entered = await enterLesson(p, { log });
       if (!entered.ok) {
         const shot = `${SHOT_DIR}/enter-failed-${Date.now()}.png`;
         await p.screenshot({ path: shot }).catch(() => {});
@@ -441,6 +444,8 @@ process.on('uncaughtException', (e) => {
         try {
         let s = await guard(dom.lesson(p), 15000, { present: false, url: 'timeout' });
         if (!s.present) {
+          // 规则：页面弹窗 / 广告 / 卡片直接关掉，再重新读页面
+          if (await dismissOverlays(p)) { log('   关闭弹窗/广告'); await p.waitForTimeout(800); continue; }
           // 没有题目容器：过渡提示（如「要不要玩点刺激的？」）或课程结束页，点继续往下走；
           // 只有离开 /lesson 才算这一课结束，中间提示不算
           if (!/\/lesson/.test(p.url())) { log('已离开课程，活动结束'); break; }
@@ -525,8 +530,8 @@ process.on('uncaughtException', (e) => {
         await dom.markChallenge(p, nonce);
         questions += 1;
 
-        // 听力/口语：按既定偏好跳过
-        if (/listen|speak|audio/i.test(s.type) && s.skip.length) {
+        // 规则：听力/口语直接跳过（不调用模型）
+        if (shouldSkipQuestion(s)) {
           log(`#${questions} ${s.type} → 跳过`);
           await p.locator(SEL.skip).first().click().catch(() => {});
           const adv0 = await waitAdvance(p, nonce);
