@@ -25,6 +25,8 @@ const MAX_MIN = Number(arg('max-minutes', 60));
 const HEADED = argv.includes('--headed');
 // 仅用于用户明确要求的稳定性测试：忽略日常任务已完成护栏，按 max-activities 跑满数量。
 const FORCE_ACTIVITIES = argv.includes('--force-activities');
+// 两条路：默认走浏览器 DOM；--api 走纯 HTTP 协议（开课/答题/故事直接请求，不点页面、不调模型）
+const API_MODE = argv.includes('--api') || process.env.DUO_TRANSPORT === 'api';
 const AGENT_IO = argv.includes('--agent-io') || process.env.DUO_ANSWERER === 'agent';
 const agentSession = AGENT_IO ? agentBridge.createSession() : null;
 let agentQuestionId = 0;
@@ -390,6 +392,24 @@ process.on('uncaughtException', (e) => {
       log(`稳定性测试模式：日常任务已完成，按要求继续跑最多 ${MAX_ACT} 项活动`);
     }
 
+    // --api：从浏览器 context 拿 .com 的 cookie，活动本身全走 HTTP 协议（任务页仍用浏览器读，任务状态没有对应 API）
+    let api = null;
+    if (API_MODE) {
+      const apiLib = require('./lib/api');
+      const cs = await ctx.cookies('https://www.duolingo.com');
+      const cookieHeader = cs.map((c) => `${c.name}=${c.value}`).join('; ');
+      const jwt = (cs.find((c) => c.name === 'jwt_token') || {}).value;
+      api = jwt ? apiLib.createDriver({ cookieHeader, jwt, log }) : null;
+      if (!api || !(await api.checkLogin())) {
+        log('未登录（API 校验失败），停止');
+        report = { ok: false, error: 'not-logged-in' };
+        exitCode = exitCodeForReport(report);
+        finish({ ...report, exitCode });
+        return;
+      }
+      log(`=== API 模式（纯 HTTP 请求）：user ${api.userId}`);
+    }
+
     let activities = 0;
     let preserveCurrentPage = false;
     let questions = 0;
@@ -398,6 +418,25 @@ process.on('uncaughtException', (e) => {
     const fails = new Map(); // 题目指纹 → 本轮没答对的次数；第 2 次就停，防止跳过/答错的题来回空转
 
     while (activities < MAX_ACT && timeLeft() > 6 * 60 * 1000) {
+      if (API_MODE) {
+        const r = await api.runOne();
+        if (!r.ok) {
+          log('API 活动失败:', r.reason);
+          report.apiFailure = r;
+          break;
+        }
+        activities += 1;
+        const n = r.questions || 0;
+        questions += n;
+        right += n; // 答案取自开课响应，提交的每题都是 correct
+        log(`=== 活动 ${activities} 结束（API ${r.kind}，${n} 题，+${r.xpGain ?? '?'} 经验）`);
+        const mid = await readQuests(p);
+        log('中间任务:', JSON.stringify(mid.quests));
+        report.mid = mid.quests;
+        if (allDone(mid.quests) && !FORCE_ACTIVITIES) { log('三项已达成'); break; }
+        if (allDone(mid.quests) && FORCE_ACTIVITIES) log('日常任务已达成；稳定性测试模式继续下一项活动');
+        continue;
+      }
       await gotoPath(p);
       await dismissCookies(p);
 
@@ -683,6 +722,7 @@ process.on('uncaughtException', (e) => {
     }
     report = {
       ...report,
+      transport: API_MODE ? 'api' : 'browser',
       ok: allDone(after.quests),
       activities,
       questions,

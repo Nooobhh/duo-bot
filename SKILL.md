@@ -34,6 +34,8 @@ Without agent mode, configure an OpenAI-compatible API using `DUO_API_BASE` or `
 node run.js --max-activities 8 --max-minutes 50
 ```
 
+Add `--api` (or set `DUO_TRANSPORT=api`) to run the lesson loop over the HTTP protocol instead of the browser page — no model call, answers come from the session response. Keep it off for the original browser DOM path.
+
 Read both exit status and the last stdout line, `RESULT {...}`. Keep its log and evidence paths when reporting:
 
 | Exit | Meaning | Next step |

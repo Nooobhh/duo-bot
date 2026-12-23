@@ -70,6 +70,9 @@ node run.js --headed   # 看着它跑
 | `--headed` | 关 | 显示浏览器窗口 |
 | `--force-activities` | 关 | 任务已完成也照样做满 N 节（稳定性测试用） |
 | `--agent-io` | 关 | 通过文件交接让外部 CLI Agent 答题（也可设 `DUO_ANSWERER=agent`） |
+| `--api` | 关 | 走纯 HTTP 协议做课（不点页面、不调模型；也可设 `DUO_TRANSPORT=api`） |
+
+`--api` 是第二条路：用 `.profile` 的登录 cookie 直接请求课程协议——`POST /2023-05-23/sessions` 开课（响应里的 challenges 带答案）、`PUT /2023-05-23/sessions/{id}` 结算，故事走 `stories.duolingo.com/api2/stories/{id}/complete`。开课/答题全程不开页面、不调模型；任务完成判定仍读任务页（任务状态没有对应 API）。不带 `--api` 时仍是原来的浏览器 DOM 路径。
 
 ## Agent 模式（无需模型 API）
 

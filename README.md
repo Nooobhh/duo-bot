@@ -70,6 +70,9 @@ Lessons and Stories are both handled. Listening and speaking questions are skipp
 | `--headed` | off | Show the browser window |
 | `--force-activities` | off | Do N activities even when the quests are done (for stability tests) |
 | `--agent-io` | off | Use file-based questions for an external CLI agent (`DUO_ANSWERER=agent` also enables it) |
+| `--api` | off | Run lessons over the plain HTTP protocol (`DUO_TRANSPORT=api` also enables it) |
+
+`--api` is the second path: it uses the `.profile` session cookie to talk to the lesson protocol directly — `POST /2023-05-23/sessions` (the response carries the answers), `PUT /2023-05-23/sessions/{id}` to settle, and `stories.duolingo.com/api2/stories/{id}/complete` for stories. No page driving and no model; quest completion is still read from the quest page (there is no API for it). Without `--api` the original browser DOM path runs.
 
 ## Agent answers without a model API
 
