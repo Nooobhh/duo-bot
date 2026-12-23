@@ -1,36 +1,46 @@
 <h1 align="center">duo-bot</h1>
-<p align="center"><b>Drives a real Chrome with Playwright to work through lessons along the learning path on Duolingo (duolingo.com) and finish the three daily quests.</b></p>
+<p align="center"><b>A Duolingo daily check-in script: run it directly, or hand it to a CLI agent as a skill. By default it finishes the three daily quests over the plain HTTP protocol; use --dom to drive the browser page.</b></p>
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="SKILL.md">SKILL.md</a> · <a href="https://github.com/Nooobhh/duo-bot/releases">Releases</a> · English · <a href="README.zh-CN.md">简体中文</a></p>
 
 ## Is it for you?
 
-You have a Duolingo account and want the three daily quests done automatically without sitting through every lesson yourself—using any OpenAI-compatible model and any CLI/coding agent (or cron).
+You have a Duolingo account and want the three daily quests checked off automatically — run it as a script straight away, or install it as a skill for a CLI agent (Claude Code, Alma, Codex, …).
 
-- **It uses the real site.** A real Chrome with your own login does what you would do: open the learning path, start the next lesson, answer, continue. It doesn't call unofficial site APIs.
-- **It only does what the quests need.** When all three are already done, it exits cleanly without starting extra lessons.
-- **It stops rather than guesses.** Anything it doesn't recognize ends the run and leaves a screenshot and the page structure behind.
-- **Agent-agnostic and minimal.** Only `playwright` is in `package.json`; model calls use Node's built-in `fetch` and standard OpenAI-compatible environment variables.
+- **Script first.** `node run.js` defaults to the API path: it uses the `.profile` session cookie to talk to the lesson protocol directly — no page driving, no model, seconds per lesson.
+- **Agent-ready.** The root [SKILL.md](SKILL.md) installs as a skill; agents default to the same API path and can switch to the browser page with `--dom`.
+- **Optional browser DOM mode (`--dom`).** A real Chrome does what you would do on the page (model- or agent-answered).
+- **Only does what the quests need.** When all three are already done, it exits cleanly without starting extra lessons.
+- **Stops rather than guesses.** Anything it doesn't recognize ends the run and leaves a screenshot and page structure behind.
+- **Minimal.** Only `playwright` is in `package.json`.
+
+**One line to paste into a CLI agent:**
+
+```
+Install and read the duo-bot skill (npx skills add Nooobhh/duo-bot), then follow SKILL.md to take me through Duolingo login and run today's check-in.
+```
 
 ## Quick start
 
-**1 · Install.** You need Node.js 18+ and Google Chrome (launched with `channel: 'chrome'`).
+**1 · Install.** You need Node.js 18+ and Google Chrome.
 
 ```bash
 npm install
 ```
 
-**2 · Choose how questions are answered.** Model mode uses an OpenAI-compatible API; for a CLI agent's own model, skip model configuration and use Agent mode:
+**2 · Log in once.** A Chrome window opens on the login page. Log in by hand (code, QR or Google) within 10 minutes; the script only watches the page and closes the window once it sees you are logged in. The session is kept in `.profile/` and reused from then on. When not logged in, `node run.js` prints the login link (`https://www.duolingo.com/login`) and asks you to log in first.
 
 ```bash
-node run.js --agent-io --headed
-# in another terminal / agent loop:
-node agent.js wait
-node agent.js answer '{"action":"pick","index":0}'
+node login.js
 ```
 
-See [SKILL.md](SKILL.md) for the complete wait → decide → answer loop. Agent mode is usable as a skill from any shell-capable CLI agent (Claude Code, Alma, Codex, etc.). Model environment variables are optional and used only as fallback after an agent timeout or invalid retry.
+**3 · Run.**
 
-**Model mode · configure an OpenAI-compatible model.**
+```bash
+node run.js                  # default API path: plain HTTP, no page, no model
+node run.js --dom --headed   # browser DOM path: watch it work
+```
+
+**DOM mode / model answers (optional).** In `--dom` you can answer with `--agent-io` (a CLI agent) instead of a model, or configure an OpenAI-compatible model:
 
 ```bash
 export DUO_API_BASE="https://api.openai.com/v1"   # or OPENAI_BASE_URL
@@ -44,41 +54,33 @@ Optional site / locale overrides:
 - `DUO_LOCALE` — default `zh-CN`
 - `DUO_TZ` — default `Asia/Shanghai`
 
-**3 · Log in once.** A Chrome window opens on the login page. Log in by hand (code, QR or Google) within 10 minutes. The script only watches the page and closes the window once it sees you are logged in. The session is kept in `.profile/`.
-
-```bash
-node login.js
-```
-
-**4 · Run.**
-
-```bash
-node run.js            # headless; exits 0 immediately if the three quests are already done
-node run.js --headed   # watch it work
-```
-
 ## Finish the daily quests
 
-Each run first reads the three daily quests. If they are not all done, it walks the learning path: opens chests in the way, defers radio nodes, and starts the current lesson. It answers question by question, returns to the learning path after each lesson to re-check the quests, and stops once all three are done.
+Each run first reads the three daily quests. If they are not all done, it works through the learning path and re-checks after each activity, stopping once all three are done. The API path skips chests/radio nodes and starts the next startable level (the session response carries the answers, then it settles); the DOM path opens chests, defers radio nodes, and answers inside the page.
 
-Lessons and Stories are both handled. Listening and speaking questions are skipped (if a listen-and-match activity cannot be exited after 2 attempts, the run stops and saves evidence).
+Lessons and Stories are both handled. Listening and speaking questions are skipped in DOM mode (if a listen-and-match activity cannot be exited after 2 attempts, the run stops and saves evidence).
 
 | Option | Default | What it does |
 |---|---|---|
 | `--max-activities N` | 12 | Do at most N lessons or stories |
 | `--max-minutes N` | 60 | Time budget for the run |
-| `--headed` | off | Show the browser window |
+| `--api` | **on** | Default path: plain HTTP protocol (no page, no model); `DUO_TRANSPORT=api` does the same |
+| `--dom` | off | Switch to the browser DOM page (`--headed` to watch; `DUO_TRANSPORT=dom` does the same) |
+| `--headed` | off | Show the browser window (DOM mode) |
 | `--force-activities` | off | Do N activities even when the quests are done (for stability tests) |
-| `--agent-io` | off | Use file-based questions for an external CLI agent (`DUO_ANSWERER=agent` also enables it) |
-| `--api` | off | Run lessons over the plain HTTP protocol (`DUO_TRANSPORT=api` also enables it) |
+| `--agent-io` | off | In DOM mode, use file-based questions for an external CLI agent (`DUO_ANSWERER=agent` also enables it) |
 
-`--api` is the second path: it uses the `.profile` session cookie to talk to the lesson protocol directly — `POST /2023-05-23/sessions` (the response carries the answers), `PUT /2023-05-23/sessions/{id}` to settle, and `stories.duolingo.com/api2/stories/{id}/complete` for stories. No page driving and no model; quest completion is still read from the quest page (there is no API for it). Without `--api` the original browser DOM path runs.
+**Two paths, API by default.** `--api` (default) uses the `.profile` session cookie to talk to the lesson protocol directly — `POST /2023-05-23/sessions` (the response carries the answers), `PUT /2023-05-23/sessions/{id}` to settle, and `stories.duolingo.com/api2/stories/{id}/complete` for stories. No page driving and no model; quest completion is still read from the quest page (there is no API for it). `--dom` is the original browser DOM path.
 
-## Agent answers without a model API
+## Agent integration (skill, API by default)
 
-Run `node run.js --agent-io` (or set `DUO_ANSWERER=agent`) and loop through `node agent.js wait` → decide using your CLI agent's own model → `node agent.js answer '<JSON>'`. The helper supports `--file` and stdin (`-`) too. Questions request one `order`, `pick`, `type`, `pairs`, or `skip` decision. See [SKILL.md](SKILL.md) for full command and exit-code handling. Any shell-capable CLI agent can use this skill; model API variables are optional fallback only.
+[SKILL.md](SKILL.md) installs as a CLI agent skill (`npx skills add Nooobhh/duo-bot`). Agents default to the API path: `node run.js --max-activities 8 --max-minutes 50`; add `--dom` to use the browser page instead.
 
-## Answers from a model
+When not logged in, a run prints the login link (`RESULT` carries `loginUrl`) and asks the user to run `node login.js` in their own terminal — never send account credentials to an agent.
+
+In `--dom` you can skip model configuration with `--agent-io`: run `node run.js --dom --agent-io` (or set `DUO_ANSWERER=agent`) and loop through `node agent.js wait` → decide → `node agent.js answer '<JSON>'`. `--file` and stdin (`-`) are supported too. See [SKILL.md](SKILL.md) for full command and exit-code handling.
+
+## Answers from a model (DOM mode)
 
 Each question is read from the page (sentence, blanks, word tiles, choices, matching pairs) and sent to the model as structured data. The model returns one JSON action: `order`, `pick`, `type`, `pairs`, or `skip`.
 
@@ -94,7 +96,7 @@ Every run writes a log to `shots/` and prints `RESULT {...}` as the last line on
 | Exit code | Meaning |
 |---|---|
 | `0` | All three daily quests are complete (no stuck/aborted activity) |
-| `2` | Not logged in (`error: "not-logged-in"`) — run `node login.js` |
+| `2` | Not logged in (`error: "not-logged-in"`, `RESULT` carries `loginUrl`) — open the login link or run `node login.js` |
 | `3` | Incomplete, stuck, failed to enter a lesson, or model unavailable |
 | `1` | Uncaught runtime exception |
 
@@ -102,17 +104,19 @@ When a run stops partway through a lesson or story, it saves a screenshot and th
 
 ## Using with any CLI / coding agent
 
-See [SKILL.md](SKILL.md) for the agent-agnostic runbook: the Agent-mode `wait` → decide → `answer` loop, standard model-mode command, `RESULT` / exit-code handling, default stop behavior when quests are already complete, and the rule to report stuck evidence to the user instead of editing code on its own.
+See [SKILL.md](SKILL.md): it defaults to the API path with `--dom` as the opt-in browser path, covers login guidance (login link, user runs `node login.js`), `RESULT` / exit-code handling, default stop behavior when quests are already complete, and the rule to report stuck evidence to the user instead of editing code on its own.
 
 ## How it fits together
 
 ```
- CLI Agent / cron ── node run.js ──▶ Chrome (.profile/) ──▶ duolingo.com
+ CLI Agent / cron ── node run.js ──┬─ default: lib/api.js ──▶ HTTP protocol (duolingo.com)
+                                   └─ --dom: Chrome (.profile/) ──▶ page DOM
                          │
-                         ├─ lib/nav.js     learning path → current lesson
-                         ├─ lib/dom.js     read the question and the verdict
-                         ├─ lib/solver.js  ──▶ OpenAI-compatible model, cache in .cache/
-                         ├─ lib/answer.js  tap, pick, type, match
+                         ├─ lib/api.js     default path: path → session/story → settle
+                         ├─ lib/nav.js     DOM: learning path → current lesson
+                         ├─ lib/dom.js     DOM: read the question and the verdict
+                         ├─ lib/solver.js  DOM: ──▶ OpenAI-compatible model, cache in .cache/
+                         ├─ lib/answer.js  DOM: tap, pick, type, match
                          └─ exit code + RESULT line + shots/ evidence
 ```
 
@@ -129,7 +133,8 @@ Set `DUO_VERBOSE=1` to log each question sent to the model.
 
 | Path | What |
 |---|---|
-| `run.js` | Main flow: check quests → enter lesson → answer → settle → re-check |
+| `run.js` | Main flow: check quests → work through lessons → re-check (API default; `--dom` for the page) |
+| `lib/api.js` | Default path HTTP protocol driver: path → session/story → settle |
 | `agent.js` | File-handshake helper for waiting for questions and submitting decisions |
 | `lib/agent-bridge.js` | Agent session lifecycle, atomic question files, validation and fallback |
 | `SKILL.md` | Agent-agnostic execution runbook, Agent-mode loop, and stuck-evidence handoff |
@@ -141,6 +146,14 @@ Set `DUO_VERBOSE=1` to log each question sent to the model.
 | `lib/story.js` | State machine for Stories |
 | `lib/run-control.js` | Stop rules, exit-code mapping, word-tile answer checks |
 | `test/fixtures/` | Snapshots of real question pages used by the tests |
+
+## API mode risks (read first)
+
+- API mode calls Duolingo's internal HTTP endpoints directly (session start `POST /2023-05-23/sessions`, settle `PUT /sessions/{id}`, story completion). They are **not an official public API** and may violate Duolingo's terms of service.
+- Requesting them directly instead of using the page can trigger abuse detection — your account may be rate-limited or banned. Use `--dom` if you are cautious.
+- Internal endpoints are not guaranteed to be stable and can change without notice; when a call fails the run stops and records `report.apiFailure` instead of retrying blindly.
+- The login state (cookie / JWT) lives in `.profile/` and is equivalent to account credentials: never commit or share it (the folder is git-ignored).
+- Quest completion is still read from the quest page (there is no API for it), so API mode briefly starts a headless browser to read `/quests`.
 
 ## Privacy
 

@@ -26,6 +26,7 @@ async function loggedInNow(p) {
   const p = page(ctx);
 
   console.log('已打开浏览器，停在登录页。请完成登录（验证码 / 扫码 / Google 都行）。');
+  console.log('登录链接:', `${BASE}/login`);
   console.log('脚本只观察页面，不会刷新它。登录成功后自动关窗，最多等 10 分钟。\n');
 
   await p.goto(`${BASE}/login`, { waitUntil: 'domcontentloaded' });

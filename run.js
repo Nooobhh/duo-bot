@@ -1,7 +1,8 @@
-// 主流程：核对当日三项任务 → 未完成则沿路径做课 → 逐题解题提交 → 结算后复核。
+// 主流程：核对当日三项任务 → 未完成则沿路径做课 → 结算后复核。
+// 两条路：默认 API 模式（纯 HTTP 协议，不点页面、不调模型）；--dom 走浏览器 DOM 页面。
 // 用法：
-//   node run.js                      正常跑（headless）
-//   node run.js --headed             看着它跑
+//   node run.js                      默认 API 模式
+//   node run.js --dom                浏览器 DOM 模式（可配 --headed 看它跑）
 //   node run.js --max-activities 3 --max-minutes 20
 const fs = require('fs');
 const path = require('path');
@@ -25,8 +26,9 @@ const MAX_MIN = Number(arg('max-minutes', 60));
 const HEADED = argv.includes('--headed');
 // 仅用于用户明确要求的稳定性测试：忽略日常任务已完成护栏，按 max-activities 跑满数量。
 const FORCE_ACTIVITIES = argv.includes('--force-activities');
-// 两条路：默认走浏览器 DOM；--api 走纯 HTTP 协议（开课/答题/故事直接请求，不点页面、不调模型）
-const API_MODE = argv.includes('--api') || process.env.DUO_TRANSPORT === 'api';
+// 两条路：脚本默认走纯 HTTP 协议（API 模式）；--dom 改走浏览器 DOM 页面（也可设 DUO_TRANSPORT=api|dom）
+const TRANSPORT = (argv.includes('--dom') || argv.includes('--browser') || process.env.DUO_TRANSPORT === 'dom') ? 'dom' : 'api';
+const API_MODE = TRANSPORT === 'api';
 const AGENT_IO = argv.includes('--agent-io') || process.env.DUO_ANSWERER === 'agent';
 const agentSession = AGENT_IO ? agentBridge.createSession() : null;
 let agentQuestionId = 0;
@@ -368,8 +370,9 @@ process.on('uncaughtException', (e) => {
 
   try {
     if (!(await isLoggedIn(p))) {
-      log('未登录，停止');
-      report = { ok: false, error: 'not-logged-in' };
+      const loginUrl = `${BASE}/login`;
+      log(`未登录：请先打开登录链接 ${loginUrl} 登录（或运行 node login.js 完成一次登录，登录态保存在 .profile/）`);
+      report = { ok: false, error: 'not-logged-in', loginUrl };
       exitCode = exitCodeForReport(report);
       finish({ ...report, exitCode });
       return;
@@ -401,8 +404,9 @@ process.on('uncaughtException', (e) => {
       const jwt = (cs.find((c) => c.name === 'jwt_token') || {}).value;
       api = jwt ? apiLib.createDriver({ cookieHeader, jwt, log }) : null;
       if (!api || !(await api.checkLogin())) {
-        log('未登录（API 校验失败），停止');
-        report = { ok: false, error: 'not-logged-in' };
+        const loginUrl = `${BASE}/login`;
+        log(`未登录：请先打开登录链接 ${loginUrl} 登录（或运行 node login.js 完成一次登录，登录态保存在 .profile/）`);
+        report = { ok: false, error: 'not-logged-in', loginUrl };
         exitCode = exitCodeForReport(report);
         finish({ ...report, exitCode });
         return;
