@@ -2,6 +2,15 @@
 <p align="center"><b>A Duolingo daily check-in script: run it directly, or hand it to a CLI agent as a skill. By default it finishes the three daily quests over the plain HTTP protocol; use --dom to drive the browser page.</b></p>
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="SKILL.md">SKILL.md</a> · <a href="https://github.com/Nooobhh/duo-bot/releases">Releases</a> · English · <a href="README.zh-CN.md">简体中文</a></p>
 
+## ❤️ Sponsors
+
+<table>
+  <tr>
+    <td width="76"><a href="https://hazerouter.com"><img src="assets/hazerouter.svg" width="56" alt="HazeRouter"></a></td>
+    <td><b><a href="https://hazerouter.com">HazeRouter</a></b> — a personal AI API relay: one Base URL for Claude, GPT, Gemini and more across the OpenAI, Anthropic and Gemini protocols; point Claude Code, Codex, Cursor or any SDK at it. Account pool + per-request billing, so all your devices share one API key.</td>
+  </tr>
+</table>
+
 ## ⚠️ Important Notice
 
 Please read the following carefully before using this project:
@@ -28,14 +37,6 @@ You have a Duolingo account and want the three daily quests checked off automati
 ```
 Install and read the duo-bot skill (npx skills add Nooobhh/duo-bot), then follow SKILL.md to take me through Duolingo login and run today's check-in.
 ```
-
-## ❤️ Sponsors
-
-> Want to appear here? [Get in touch](https://github.com/Nooobhh)
-
-| | |
-|---|---|
-| <img src="assets/hazerouter.svg" width="64" alt="HazeRouter"> | **<a href="https://hazerouter.com">HazeRouter</a>** — a personal AI API relay: one Base URL for Claude, GPT, Gemini and more across the OpenAI, Anthropic and Gemini protocols; point Claude Code, Codex, Cursor or any SDK at it. Account pool + per-request billing, so all your devices share one API key. |
 
 ## Quick start
 

@@ -2,6 +2,15 @@
 <p align="center"><b>多邻国自动打卡脚本：直接跑脚本，或作为 Agent skill 交给 CLI Agent。默认走纯 HTTP 协议完成每日三项特别任务，也可用 --dom 走浏览器页面。</b></p>
 <p align="center"><a href="#快速开始">快速开始</a> · <a href="SKILL.md">SKILL.md</a> · <a href="https://github.com/Nooobhh/duo-bot/releases">版本</a> · <a href="README.md">English</a> · 简体中文</p>
 
+## ❤️ 赞助商
+
+<table>
+  <tr>
+    <td width="76"><a href="https://hazerouter.com"><img src="assets/hazerouter.svg" width="56" alt="HazeRouter"></a></td>
+    <td><b><a href="https://hazerouter.com">HazeRouter</a></b> — 个人 AI API 中转站：一个 Base URL 接入 Claude、GPT、Gemini 等模型，兼容 OpenAI / Anthropic / Gemini 协议，Claude Code、Codex、Cursor、SDK 改一下 Base URL 就能用。号池 + 按请求计费，多设备共用一套 API Key。</td>
+  </tr>
+</table>
+
 ## ⚠️ 重要提示
 
 使用本项目前请先仔细阅读：
@@ -28,14 +37,6 @@
 ```
 安装并阅读 duo-bot skill（npx skills add Nooobhh/duo-bot），然后按 SKILL.md 指引带我登录多邻国并跑今天的打卡。
 ```
-
-## ❤️ 赞助商
-
-> 想出现在这里？[联系我](https://github.com/Nooobhh)
-
-| | |
-|---|---|
-| <img src="assets/hazerouter.svg" width="64" alt="HazeRouter"> | **<a href="https://hazerouter.com">HazeRouter</a>** — 个人 AI API 中转站：一个 Base URL 接入 Claude、GPT、Gemini 等模型，兼容 OpenAI / Anthropic / Gemini 协议，Claude Code、Codex、Cursor、SDK 改一下 Base URL 就能用。号池 + 按请求计费，多设备共用一套 API Key。 |
 
 ## 快速开始
 
