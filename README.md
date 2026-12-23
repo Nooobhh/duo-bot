@@ -2,6 +2,16 @@
 <p align="center"><b>A Duolingo daily check-in script: run it directly, or hand it to a CLI agent as a skill. By default it finishes the three daily quests over the plain HTTP protocol; use --dom to drive the browser page.</b></p>
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="SKILL.md">SKILL.md</a> · <a href="https://github.com/Nooobhh/duo-bot/releases">Releases</a> · English · <a href="README.zh-CN.md">简体中文</a></p>
 
+## ⚠️ Important Notice
+
+Please read the following carefully before using this project:
+
+- 🚨 **Terms of Service Risk**: API mode calls Duolingo's internal HTTP endpoints directly (session start `POST /2023-05-23/sessions`, settle `PUT /sessions/{id}`, story completion). They are **not an official public API** and may violate Duolingo's terms of service. Check the relevant terms yourself before use; you use it at your own risk.
+- 🛑 **Account risk**: Requesting them directly instead of using the page can trigger abuse detection — your account may be rate-limited or banned. Use `--dom` if you are cautious.
+- 🔧 **Unstable internal API**: Internal endpoints are not guaranteed to be stable and can change without notice; when a call fails the run stops and records `report.apiFailure` instead of retrying blindly.
+- 🔑 **Session = credentials**: The login cookie / JWT lives in `.profile/` and is equivalent to account credentials — never commit or share it (the folder is git-ignored).
+- 📄 Quest completion is still read from the quest page (there is no API for it), so API mode briefly starts a headless browser to read `/quests`.
+
 ## Is it for you?
 
 You have a Duolingo account and want the three daily quests checked off automatically — run it as a script straight away, or install it as a skill for a CLI agent (Claude Code, Alma, Codex, …).
@@ -18,6 +28,14 @@ You have a Duolingo account and want the three daily quests checked off automati
 ```
 Install and read the duo-bot skill (npx skills add Nooobhh/duo-bot), then follow SKILL.md to take me through Duolingo login and run today's check-in.
 ```
+
+## ❤️ Sponsors
+
+> Want to appear here? [Get in touch](https://github.com/Nooobhh)
+
+| | |
+|---|---|
+| <img src="assets/hazerouter.svg" width="64" alt="HazeRouter"> | **<a href="https://hazerouter.com">HazeRouter</a>** — a personal AI API relay: one Base URL for Claude, GPT, Gemini and more across the OpenAI, Anthropic and Gemini protocols; point Claude Code, Codex, Cursor or any SDK at it. Account pool + per-request billing, so all your devices share one API key. |
 
 ## Quick start
 
@@ -147,13 +165,6 @@ Set `DUO_VERBOSE=1` to log each question sent to the model.
 | `lib/run-control.js` | Stop rules, exit-code mapping, word-tile answer checks |
 | `test/fixtures/` | Snapshots of real question pages used by the tests |
 
-## API mode risks (read first)
-
-- API mode calls Duolingo's internal HTTP endpoints directly (session start `POST /2023-05-23/sessions`, settle `PUT /sessions/{id}`, story completion). They are **not an official public API** and may violate Duolingo's terms of service.
-- Requesting them directly instead of using the page can trigger abuse detection — your account may be rate-limited or banned. Use `--dom` if you are cautious.
-- Internal endpoints are not guaranteed to be stable and can change without notice; when a call fails the run stops and records `report.apiFailure` instead of retrying blindly.
-- The login state (cookie / JWT) lives in `.profile/` and is equivalent to account credentials: never commit or share it (the folder is git-ignored).
-- Quest completion is still read from the quest page (there is no API for it), so API mode briefly starts a headless browser to read `/quests`.
 
 ## Privacy
 

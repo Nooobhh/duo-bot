@@ -2,6 +2,16 @@
 <p align="center"><b>多邻国自动打卡脚本：直接跑脚本，或作为 Agent skill 交给 CLI Agent。默认走纯 HTTP 协议完成每日三项特别任务，也可用 --dom 走浏览器页面。</b></p>
 <p align="center"><a href="#快速开始">快速开始</a> · <a href="SKILL.md">SKILL.md</a> · <a href="https://github.com/Nooobhh/duo-bot/releases">版本</a> · <a href="README.md">English</a> · 简体中文</p>
 
+## ⚠️ 重要提示
+
+使用本项目前请先仔细阅读：
+
+- 🚨 **使用条款风险**：API 模式直接调用多邻国内部的 HTTP 接口（开课 `POST /2023-05-23/sessions`、结算 `PUT /sessions/{id}`、故事完成），它们**不是官方公开 API**，可能违反多邻国的使用条款。使用前请自行核对相关条款，后果自负。
+- 🛑 **风控风险**：绕过页面直接发请求可能被风控识别，账号有被限流或封禁的风险；在意的话就用 `--dom`（浏览器页面路径）。
+- 🔧 **接口不稳定**：内部接口没有稳定性承诺，随时可能改字段或失效；失败时本轮会停下并记录 `report.apiFailure`，不会瞎重试。
+- 🔑 **登录态等于凭据**：登录 cookie / JWT 保存在 `.profile/`，等同于账号凭据——别提交、别外传（该目录已被 git 忽略）。
+- 📄 API 模式下任务完成判定仍读任务页（没有对应 API），所以还会短暂起无头浏览器读 `/quests`。
+
 ## 适合谁
 
 你有一个 Duolingo 账号，想每天自动把三项特别任务打卡完成——可以直接当脚本跑，也可以把它作为 skill 交给 CLI Agent（Claude Code、Alma、Codex 等）。
@@ -18,6 +28,14 @@
 ```
 安装并阅读 duo-bot skill（npx skills add Nooobhh/duo-bot），然后按 SKILL.md 指引带我登录多邻国并跑今天的打卡。
 ```
+
+## ❤️ 赞助商
+
+> 想出现在这里？[联系我](https://github.com/Nooobhh)
+
+| | |
+|---|---|
+| <img src="assets/hazerouter.svg" width="64" alt="HazeRouter"> | **<a href="https://hazerouter.com">HazeRouter</a>** — 个人 AI API 中转站：一个 Base URL 接入 Claude、GPT、Gemini 等模型，兼容 OpenAI / Anthropic / Gemini 协议，Claude Code、Codex、Cursor、SDK 改一下 Base URL 就能用。号池 + 按请求计费，多设备共用一套 API Key。 |
 
 ## 快速开始
 
@@ -147,13 +165,6 @@ node run.js --force-activities --max-activities 10   # 稳定性测试：任务�
 | `lib/run-control.js` | 停止规则、退出码映射、词块答案校验 |
 | `test/fixtures/` | 测试用的真实题目页面快照 |
 
-## API 模式的风险（先读）
-
-- API 模式直接调用多邻国内部的 HTTP 接口（开课 `POST /2023-05-23/sessions`、结算 `PUT /sessions/{id}`、故事完成），它们**不是官方公开 API**，可能违反多邻国的使用条款。
-- 绕过页面直接发请求可能被风控识别，账号有被限流或封禁的风险；在意的话就用 `--dom`（浏览器页面路径）。
-- 内部接口没有稳定性承诺，随时可能改字段或失效；失败时本轮会停下并记录 `report.apiFailure`，不会瞎重试。
-- 登录态（cookie / JWT）保存在 `.profile/`，等同于账号凭据：别提交、别外传（该目录已被 git 忽略）。
-- API 模式下任务完成判定仍读任务页（没有对应 API），所以还会短暂起无头浏览器读 `/quests`。
 
 ## 隐私
 
