@@ -172,3 +172,7 @@ node run.js --force-activities --max-activities 10   # 稳定性测试：任务�
 - 模型密钥仅在运行时从环境变量读取，不落盘、不进日志。
 - 除了浏览器本身访问 Duolingo，离开本机的只有从页面读出的题目（题干、词块、选项），发给你配置的模型接口。
 - 本地数据（不进 git）：`.profile/` 登录态，`.cache/` 答案与错题缓存，`shots/` 运行日志、截图和页面结构快照。
+
+## 许可证
+
+[MIT](LICENSE) © [Nooobhh](https://github.com/Nooobhh)

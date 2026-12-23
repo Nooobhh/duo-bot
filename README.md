@@ -172,3 +172,7 @@ Set `DUO_VERBOSE=1` to log each question sent to the model.
 - Model credentials are read from environment variables at run time and are never written to disk or logs.
 - Besides Chrome's own traffic to Duolingo, only the extracted question payload (text, tiles, choices) is sent to your configured model endpoint.
 - Local data kept out of git: `.profile/`, `.cache/`, and `shots/`.
+
+## License
+
+[MIT](LICENSE) © [Nooobhh](https://github.com/Nooobhh)
